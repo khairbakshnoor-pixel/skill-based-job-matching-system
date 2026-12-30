@@ -1,5 +1,7 @@
 out/
 data/app-data.json
+data/pakistan-available-job-dec-19-mar-21.csv
+train.csv
 node_modules/
 dist/
 .vercel/

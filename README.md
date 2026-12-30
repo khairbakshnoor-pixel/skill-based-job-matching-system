@@ -10,7 +10,7 @@ A local Java 17 application for demonstrating a skill-based weighted bipartite g
 - Matching percentage, matched/missing skills, and graph edges only when at least one required skill is shared.
 - BFS and DFS from a chosen candidate, with traversal order and previous/next/reset step controls.
 - Kuhn augmenting-path maximum-cardinality matching with reassignment steps and a one-candidate/one-job assignment constraint.
-- Responsive dashboard, interactive graph, statistics, and a CSV-to-ESCO-subset import flow that stores source attribution.
+- Responsive dashboard, interactive graph, statistics, and source-attributed CSV importers for ESCO occupations and Pakistan job postings.
 - Markdown report, presentation outline, viva questions, and dependency-free Java test programs.
 - Vercel-ready public demo: each visitor's records stay in that browser; stateless Node.js endpoints calculate graph data and algorithms.
 
@@ -123,6 +123,7 @@ Hosted demo calculation endpoints:
 | `GET` | `/api/health` | Server health |
 | `GET`, `POST` | `/api/candidates` | List or add candidates |
 | `DELETE` | `/api/candidates/{id}` | Delete a candidate |
+| `POST` | `/api/dataset/candidates/import` | Import up to 100 anonymized candidate profiles |
 | `GET`, `POST` | `/api/jobs` | List or add jobs |
 | `DELETE` | `/api/jobs/{id}` | Delete a job |
 | `GET` | `/api/matches` | Recommendations sorted by match percentage |
@@ -133,6 +134,7 @@ Hosted demo calculation endpoints:
 | `GET` | `/api/algorithms/dfs?candidateId={id}` | DFS order and step trace |
 | `GET` | `/api/matching` | Kuhn assignments, percentages, and augmenting-path steps |
 | `POST` | `/api/dataset/esco/import` | Import up to 250 prepared ESCO occupation rows |
+| `POST` | `/api/dataset/pakistan/import` | Import up to 100 skill-tagged rows from the Pakistan jobs dataset |
 
 ## Demo records and manual testing
 
@@ -151,6 +153,30 @@ Invoke-RestMethod -Uri "$base/api/matching" | ConvertTo-Json -Depth 8
 ```
 
 Replace `<Sam-ID>` with Sam's actual `id` from `GET /api/candidates` (without angle brackets). Expected graph: three edges—Sam to both jobs, and Riya to Cedar Analytics. A candidate with no shared required skills has no edge. There are more candidates than jobs only when you add additional candidate test data; the matching result must never assign a job twice.
+
+## User-supplied candidate dataset
+
+The local `C:\Users\Hp\Downloads\train.csv` supplied for this project contains 2,257 candidate rows with `id`, `category`, `skills`, `education`, `experience`, `text`, and `html` columns. Its source and license were not identified from the file, so **do not claim it is a public dataset** unless you verify its provenance and usage permission. The raw CSV is not included in this repository; `.gitignore` excludes `train.csv`.
+
+To import a demonstration subset, run the local Java app, open **Candidate data**, select `train.csv`, choose 25, 50, or 100 profiles, and import. The app creates anonymous labels and uses only category, skills, education, and experience. It does not send the CSV ID, resume text, or HTML to the backend or save those columns. Imported profile fields are stored in the local `data\app-data.json`; importing is disabled in the hosted demo to avoid sending candidate data to public services. The file may contain personal information in its resume columns, so use only a copy you are permitted to process and keep the raw file private.
+
+Skills are split from the dataset's comma/semicolon/pipe-delimited `skills` column. Profiles with no listed skills are skipped; duplicate generated names are reported and skipped. The importer takes at most the first selected number of skill-bearing rows, to keep the graph manageable. Category, education, and experience are dataset-provided fields, not verified or inferred by this project.
+
+## Pakistan jobs dataset: source, import, and limitations
+
+The project can import a manageable subset from **Pakistan's Job Market**, published on Kaggle by **Zeeshan-ul-hassan Usmani**: <https://www.kaggle.com/datasets/zusmani/pakistans-job-market>. The Kaggle description says it contains close to 7,000 Pakistan job postings from December 2019 through March 2021. The user-provided CSV has 6,680 data rows and fields for job name, company, job type, experience, department, description, city, and posting date.
+
+The Kaggle page lists the data-file terms as **“Data files © Original Authors”**; it does not identify an open data license. The raw CSV is therefore **not included in this repository**. Keep the downloaded CSV in your own authorized local workspace and do not commit it to GitHub unless you have permission to redistribute it.
+
+To use it with the local Java app:
+
+1. Start the server and open the dashboard.
+2. Open **Pakistan jobs** in the sidebar and choose `pakistan-available-job-dec-19-mar-21.csv`.
+3. Choose 25, 50, or 100 records and select **Import dataset jobs**. The app reads the CSV in the browser; it stores only the imported job fields in the local `data\app-data.json`. It does not copy the full source file into the repository.
+4. The source CSV has no structured skill-requirements column. The importer detects terms from a transparent built-in keyword list applied to job name and description. These are **estimated keyword tags**, not verified employer requirements. Rows without recognized terms and duplicate company/title records are skipped. The imported source, department, city, and posting date are retained with each job.
+5. Add candidate skills using the same detected labels (for example, Java, Python, SQL, React, Excel, Sales, or Customer Service), then explore matches and graph algorithms.
+
+The dataset is historical (2019–2021), and its category/skill coverage is limited by the keyword list. State these limitations during the presentation. Do not describe the extracted tags as skills explicitly supplied by employers.
 
 ## ESCO data source, attribution, and import
 

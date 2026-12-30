@@ -20,8 +20,10 @@
       <nav aria-label="Main navigation">
         <a class="nav-link active" href="#overview"><span>▦</span> Overview</a>
         <a class="nav-link" href="#candidates"><span>◉</span> Candidates</a>
+        <a class="nav-link" href="#candidate-dataset"><span>⇧</span> Candidate data</a>
         <a class="nav-link" href="#jobs"><span>▤</span> Available jobs</a>
         <a class="nav-link" href="#dataset"><span>⇧</span> ESCO data</a>
+        <a class="nav-link" href="#pakistan-dataset"><span>PK</span> Pakistan jobs</a>
         <a class="nav-link" href="#matches"><span>⌘</span> Skill matches</a>
         <a class="nav-link" href="#algorithms"><span>↻</span> Algorithm lab</a>
         <a class="nav-link" href="#graph-data"><span>◇</span> Graph view</a>
@@ -65,6 +67,7 @@
           <p class="panel-description">Create a profile with the skills you want to match.</p>
           <form id="candidate-form">
             <label>Candidate name<input name="name" type="text" maxlength="100" placeholder="e.g. Alex Morgan" required></label>
+            <label>Category / target role<input name="category" type="text" maxlength="100" placeholder="e.g. Information Technology"></label>
             <div class="form-row">
               <label>Education<input name="education" type="text" maxlength="120" placeholder="e.g. BSc Computer Science" required></label>
               <label>Experience<input name="experience" type="text" maxlength="80" placeholder="e.g. 1 year" required></label>
@@ -77,6 +80,29 @@
           <div class="panel-heading"><div><p class="eyebrow">PEOPLE</p><h2>Candidate profiles</h2></div><span class="count-badge" id="candidate-list-count">0</span></div>
           <div class="record-list" id="candidate-list"><div class="empty-state">No candidates yet. Add a profile to get started.</div></div>
         </article>
+      </section>
+
+      <section class="panel page-section" id="candidate-dataset">
+        <div class="panel-heading">
+          <div><p class="eyebrow">LOCAL CANDIDATE DATA</p><h2>Import candidate profiles</h2><p class="panel-description">Add a small anonymized sample from your local <code>train.csv</code> to the candidate pool.</p></div>
+          <span class="panel-icon">⇧</span>
+        </div>
+        <div class="dataset-instructions">
+          <p>The supplied CSV has <code>id, category, skills, education, experience, text, html</code> columns. The importer uses only category, skills, education, and experience; it creates anonymous candidate labels and never stores the ID, raw resume text, or HTML.</p>
+          <p><strong>Privacy and attribution:</strong> The file may contain personal resume information in its text/HTML columns. Those columns are ignored, but imported skills, category, education, and experience are saved locally. The source and license were not identified from the file, so do not present it as a public dataset without verifying its origin and permission. This import is disabled in the hosted demo; use the local Java app.</p>
+        </div>
+        <form id="candidate-dataset-form" class="dataset-form">
+          <label>Candidate CSV<input name="candidateFile" type="file" accept=".csv,text/csv" required></label>
+          <label>Maximum profiles to import
+            <select name="limit">
+              <option value="25">25 profiles</option>
+              <option value="50" selected>50 profiles (recommended)</option>
+              <option value="100">100 profiles</option>
+            </select>
+          </label>
+          <button class="button button-outline" type="submit">Import candidate profiles <span>→</span></button>
+        </form>
+        <p class="graph-note">Only rows with at least one listed skill are imported. Existing anonymous labels are skipped on repeat imports; the source CSV is not copied into the project.</p>
       </section>
 
       <section class="content-grid page-section" id="jobs">
@@ -114,6 +140,30 @@
           <button class="button button-outline" type="submit">Import verified ESCO subset <span>→</span></button>
         </form>
         <p class="graph-note">Source attribution, release, and URL are stored on each imported job. Manually entered examples remain labeled “User-entered”; the sample records in the README are not public dataset records.</p>
+      </section>
+
+      <section class="panel page-section" id="pakistan-dataset">
+        <div class="panel-heading">
+          <div><p class="eyebrow">PAKISTAN JOB MARKET · 2019–2021</p><h2>Import the provided public job dataset</h2><p class="panel-description">Load a manageable subset of job postings from your CSV into the matching graph.</p></div>
+          <span class="panel-icon violet-icon">PK</span>
+        </div>
+        <div class="dataset-instructions">
+          <p>Source: <a href="https://www.kaggle.com/datasets/zusmani/pakistans-job-market" target="_blank" rel="noopener noreferrer">Pakistan’s Job Market on Kaggle ↗</a>, dataset creator Zeeshan-ul-hassan Usmani. The source describes about 7,000 postings from December 2019 to March 2021; the supplied CSV has 6,680 rows.</p>
+          <p><strong>Skill note:</strong> The CSV has job descriptions, not a structured skills column. The importer tags keywords found in the job title and description. These keyword-derived tags are an estimate, not the employer’s verified requirements.</p>
+          <p>Kaggle lists the files as “Data files © Original Authors.” Import a copy you are authorized to use; the CSV is not bundled or pushed to GitHub.</p>
+        </div>
+        <form id="pakistan-jobs-form" class="dataset-form">
+          <label>Pakistan job CSV<input name="pakistanFile" type="file" accept=".csv,text/csv" required></label>
+          <label>Maximum jobs to import
+            <select name="limit">
+              <option value="25">25 jobs</option>
+              <option value="50" selected>50 jobs (recommended)</option>
+              <option value="100">100 jobs</option>
+            </select>
+          </label>
+          <button class="button button-outline" type="submit">Import dataset jobs <span>→</span></button>
+        </form>
+        <p class="graph-note">Rows with no recognized skills and duplicate company/title records are skipped. Imported jobs retain their Kaggle source, department, city, and posting date.</p>
       </section>
 
       <section class="panel page-section" id="matches">

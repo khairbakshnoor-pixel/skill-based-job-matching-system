@@ -5,9 +5,11 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 
 public class DataManager {
@@ -36,8 +38,9 @@ public class DataManager {
             }
         }
         Candidate candidate = new Candidate(UUID.randomUUID().toString(), name,
+                optionalText(input, "category", "Not specified"),
                 requiredText(input, "education"), requiredText(input, "experience"),
-                readStringList(input, "skills"));
+                readStringList(input, "skills"), "User-entered");
         candidates.put(candidate.getId(), candidate);
         try {
             save();
@@ -46,6 +49,47 @@ public class DataManager {
             throw exception;
         }
         return candidate;
+    }
+
+    public synchronized Map<String, Object> importCandidateProfiles(List<Map<String, Object>> rows)
+            throws IOException {
+        if (rows == null || rows.isEmpty() || rows.size() > 100) {
+            throw new IllegalArgumentException("Import between 1 and 100 candidate profiles at a time.");
+        }
+
+        Set<String> seenNames = new LinkedHashSet<>();
+        for (Candidate candidate : candidates.values()) {
+            seenNames.add(candidate.getName().toLowerCase(Locale.ROOT));
+        }
+
+        List<Candidate> imported = new ArrayList<>();
+        int duplicateCount = 0;
+        for (Map<String, Object> row : rows) {
+            String name = requiredText(row, "name");
+            if (!seenNames.add(name.toLowerCase(Locale.ROOT))) {
+                duplicateCount++;
+                continue;
+            }
+            imported.add(new Candidate(UUID.randomUUID().toString(), name,
+                    optionalText(row, "category", "Not specified"),
+                    optionalText(row, "education", "Not provided by dataset"),
+                    optionalText(row, "experience", "Not provided by dataset"),
+                    readStringList(row, "skills"),
+                    "User-supplied local train.csv; dataset attribution/license not provided"));
+        }
+
+        for (Candidate candidate : imported) candidates.put(candidate.getId(), candidate);
+        try {
+            if (!imported.isEmpty()) save();
+        } catch (IOException exception) {
+            for (Candidate candidate : imported) candidates.remove(candidate.getId());
+            throw exception;
+        }
+
+        return Map.of(
+                "importedCount", imported.size(),
+                "duplicateCount", duplicateCount,
+                "candidates", imported.stream().map(Candidate::toMap).toList());
     }
 
     public synchronized Job addJob(Map<String, Object> input) throws IOException {
@@ -109,6 +153,53 @@ public class DataManager {
         return List.copyOf(imported);
     }
 
+    public synchronized Map<String, Object> importPakistanJobs(List<Map<String, Object>> rows)
+            throws IOException {
+        if (rows == null || rows.isEmpty() || rows.size() > 100) {
+            throw new IllegalArgumentException("Import between 1 and 100 Pakistan job records at a time.");
+        }
+
+        Set<String> seenJobs = new LinkedHashSet<>();
+        for (Job job : jobs.values()) {
+            seenJobs.add(jobKey(job.getCompany(), job.getTitle()));
+        }
+
+        List<Job> imported = new ArrayList<>();
+        int duplicateCount = 0;
+        for (Map<String, Object> row : rows) {
+            String title = requiredText(row, "title");
+            String company = optionalText(row, "company", "Company not provided");
+            if (!seenJobs.add(jobKey(company, title))) {
+                duplicateCount++;
+                continue;
+            }
+
+            String department = optionalText(row, "department", "Not specified");
+            String city = optionalText(row, "city", "Not specified");
+            String postedDate = optionalText(row, "postedDate", "Not specified");
+            String experience = optionalText(row, "experienceRequirements", "Not specified");
+            String source = "Pakistan's Job Market v1 · Kaggle · Zeeshan-ul-hassan Usmani · "
+                    + "https://www.kaggle.com/datasets/zusmani/pakistans-job-market · "
+                    + "Data files © Original Authors · Department: " + department
+                    + " · City: " + city + " · Posted: " + postedDate;
+            imported.add(new Job(UUID.randomUUID().toString(), company, title,
+                    readStringList(row, "requiredSkills"), experience, source));
+        }
+
+        for (Job job : imported) jobs.put(job.getId(), job);
+        try {
+            if (!imported.isEmpty()) save();
+        } catch (IOException exception) {
+            for (Job job : imported) jobs.remove(job.getId());
+            throw exception;
+        }
+
+        return Map.of(
+                "importedCount", imported.size(),
+                "duplicateCount", duplicateCount,
+                "jobs", imported.stream().map(Job::toMap).toList());
+    }
+
     public synchronized boolean deleteCandidate(String id) throws IOException {
         Candidate removed = candidates.remove(id);
         if (removed == null) return false;
@@ -166,8 +257,10 @@ public class DataManager {
 
     private static Candidate candidateFromMap(Map<String, Object> row) {
         return new Candidate(requiredText(row, "id"), requiredText(row, "name"),
+                optionalText(row, "category", "Not specified"),
                 requiredText(row, "education"), requiredText(row, "experience"),
-                readStringList(row, "skills"));
+                readStringList(row, "skills"),
+                optionalText(row, "source", "User-entered"));
     }
 
     private static Job jobFromMap(Map<String, Object> row) {
@@ -183,6 +276,15 @@ public class DataManager {
             throw new IllegalArgumentException(key + " is required.");
         }
         return text.trim();
+    }
+
+    private static String optionalText(Map<String, Object> input, String key, String fallback) {
+        Object value = input.get(key);
+        return value instanceof String text && !text.isBlank() ? text.trim() : fallback;
+    }
+
+    private static String jobKey(String company, String title) {
+        return normalizeSkill(company) + "\u0000" + normalizeSkill(title);
     }
 
     private static List<String> readStringList(Map<String, Object> input, String key) {

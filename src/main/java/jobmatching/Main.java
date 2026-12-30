@@ -65,6 +65,12 @@ public class Main {
             sendJson(exchange, 201, dataManager.addCandidate(readJsonObject(exchange)).toMap());
             return;
         }
+        if ("POST".equals(method) && "/api/dataset/candidates/import".equals(path)) {
+            Map<String, Object> body = readJsonObject(exchange);
+            List<Map<String, Object>> candidates = readMapList(body, "candidates");
+            sendJson(exchange, 201, dataManager.importCandidateProfiles(candidates));
+            return;
+        }
         if ("GET".equals(method) && "/api/jobs".equals(path)) {
             sendJson(exchange, 200, dataManager.getJobs().stream().map(Job::toMap).toList());
             return;
@@ -81,6 +87,12 @@ public class Main {
             sendJson(exchange, 201, Map.of(
                     "importedCount", imported.size(),
                     "jobs", imported.stream().map(Job::toMap).toList()));
+            return;
+        }
+        if ("POST".equals(method) && "/api/dataset/pakistan/import".equals(path)) {
+            Map<String, Object> body = readJsonObject(exchange);
+            List<Map<String, Object>> jobs = readMapList(body, "jobs");
+            sendJson(exchange, 201, dataManager.importPakistanJobs(jobs));
             return;
         }
         if ("GET".equals(method) && "/api/stats".equals(path)) {

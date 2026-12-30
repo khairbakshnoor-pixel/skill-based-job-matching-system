@@ -59,3 +59,23 @@
 
 20. **What does the backend use to serve the frontend?**  
     Java's built-in `HttpServer`, with JSON endpoints consumed by browser JavaScript.
+
+21. **Which public dataset does the project use?**
+
+    Pakistan's Job Market on Kaggle, published by Zeeshan-ul-hassan Usmani. It describes close to 7,000 postings from December 2019 to March 2021.
+
+22. **Does that dataset provide structured required skills?**
+
+    No. The importer estimates skill tags by matching a documented keyword list against job titles and descriptions.
+
+23. **Why is the source CSV not committed to GitHub?**
+
+    Kaggle lists the data files as “Data files © Original Authors,” not as an open-license file. The project imports an authorized local copy without redistributing it.
+
+24. **What does the supplied candidate `train.csv` contribute?**
+
+    It provides structured categories, skills, education, and experience for a small candidate sample. Its source and license are unknown, so we do not claim it as a public dataset.
+
+25. **Are the resumes from `train.csv` saved or shown in the application?**
+
+    No. The importer creates anonymous candidate labels and ignores the CSV ID, raw resume text, and HTML. It is enabled only in the local Java app.

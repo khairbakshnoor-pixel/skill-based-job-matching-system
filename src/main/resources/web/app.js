@@ -10,9 +10,15 @@ const state = {
   stepIndex: 0
 };
 const staticDemo = window.SKILLBRIDGE_STATIC_DEMO === true;
+const PAKISTAN_DATASET_CITATION =
+  "Pakistan's Job Market v1 · Kaggle · Zeeshan-ul-hassan Usmani · https://www.kaggle.com/datasets/zusmani/pakistans-job-market · Data files © Original Authors";
 const toast = document.querySelector('#toast');
 let toastTimer;
-if (staticDemo) document.querySelector('#demo-mode-notice').hidden = false;
+if (staticDemo) {
+  document.querySelector('#demo-mode-notice').hidden = false;
+  document.querySelectorAll('#candidate-dataset-form input, #candidate-dataset-form select, #candidate-dataset-form button')
+    .forEach(control => { control.disabled = true; });
+}
 
 async function request(path, options = {}) {
   const response = await fetch(path, {
@@ -58,7 +64,10 @@ function renderCandidates() {
     const card = makeElement('article', 'record-card');
     const details = makeElement('div');
     details.append(makeElement('h3', '', candidate.name));
-    details.append(makeElement('div', 'record-meta', `${candidate.education} · ${candidate.experience}`));
+    const category = candidate.category || 'Not specified';
+    const sourceHint = candidate.source && candidate.source !== 'User-entered' ? ' · Local CSV' : '';
+    details.append(makeElement('div', 'record-meta',
+      `${category} · ${candidate.education} · ${candidate.experience}${sourceHint}`));
     renderSkills(details, candidate.skills);
     const remove = makeElement('button', 'delete-button', 'Remove');
     remove.type = 'button';
@@ -476,6 +485,50 @@ function readSkills(value) {
   return value.split(',').map(skill => skill.trim()).filter(Boolean);
 }
 
+function convertCandidateDatasetCsv(text, limit) {
+  const rows = parseCsvRows(text);
+  const first = rows.next();
+  if (first.done) throw new Error('The candidate CSV is empty.');
+  const headers = first.value.map(value => value.trim().toLowerCase());
+  const columns = {
+    category: headers.indexOf('category'),
+    skills: headers.indexOf('skills'),
+    education: headers.indexOf('education'),
+    experience: headers.indexOf('experience')
+  };
+  if (Object.values(columns).some(index => index < 0)) {
+    throw new Error('CSV headers must include category, skills, education, and experience.');
+  }
+
+  const candidates = [];
+  let eligibleCount = 0;
+  let rowsWithoutSkills = 0;
+  let rowNumber = 0;
+  for (const row of rows) {
+    rowNumber++;
+    const skills = [...new Set((row[columns.skills] || '')
+      .split(/[,;|]/)
+      .map(skill => skill.trim().slice(0, 100))
+      .filter(Boolean))];
+    if (!skills.length) {
+      rowsWithoutSkills++;
+      continue;
+    }
+    eligibleCount++;
+    if (candidates.length >= limit) continue;
+
+    candidates.push({
+      name: `Dataset Candidate ${rowNumber}`,
+      category: (row[columns.category] || '').trim().slice(0, 100) || 'Not specified',
+      education: (row[columns.education] || '').trim().slice(0, 120) || 'Not provided by dataset',
+      experience: (row[columns.experience] || '').trim().slice(0, 80) || 'Not provided by dataset',
+      skills
+    });
+  }
+  if (!eligibleCount) throw new Error('No candidate rows contain skills in the expected CSV columns.');
+  return { candidates, eligibleCount, rowsWithoutSkills };
+}
+
 function readLocalRecords(key) {
   const saved = localStorage.getItem(key);
   if (saved === null) return [];
@@ -493,8 +546,7 @@ function createLocalId() {
   return crypto.randomUUID();
 }
 
-function parseCsv(text) {
-  const rows = [];
+function* parseCsvRows(text) {
   let row = [];
   let field = '';
   let quoted = false;
@@ -517,7 +569,7 @@ function parseCsv(text) {
       field = '';
     } else if (character === '\n' || character === '\r') {
       row.push(field);
-      if (row.some(value => value.trim())) rows.push(row);
+      if (row.some(value => value.trim())) yield row;
       row = [];
       field = '';
       if (character === '\r' && content[index + 1] === '\n') index++;
@@ -527,8 +579,146 @@ function parseCsv(text) {
   }
   if (quoted) throw new Error('The CSV has an unfinished quoted field.');
   row.push(field);
-  if (row.some(value => value.trim())) rows.push(row);
-  return rows;
+  if (row.some(value => value.trim())) yield row;
+}
+
+function parseCsv(text) {
+  return [...parseCsvRows(text)];
+}
+
+const PAKISTAN_JOB_SKILLS = [
+  { name: 'C#', pattern: /(^|[^a-z0-9])c\s*#([^a-z0-9]|$)/i },
+  { name: 'C++', pattern: /(^|[^a-z0-9])c\+\+([^a-z0-9]|$)/i },
+  { name: '.NET', pattern: /(^|[^a-z0-9])\.net([^a-z0-9]|$)/i },
+  { name: 'ASP.NET', pattern: /\basp\.net\b/i },
+  { name: 'JavaScript', pattern: /\bjavascript\b/i },
+  { name: 'TypeScript', pattern: /\btypescript\b/i },
+  { name: 'Java', pattern: /\bjava\b/i },
+  { name: 'Python', pattern: /\bpython\b/i },
+  { name: 'PHP', pattern: /\bphp\b/i },
+  { name: 'Ruby on Rails', pattern: /\bruby on rails\b|\brails\b/i },
+  { name: 'SQL', pattern: /\bsql\b|\bmysql\b|\bpostgresql\b|\bsql server\b/i },
+  { name: 'MySQL', pattern: /\bmysql\b/i },
+  { name: 'PostgreSQL', pattern: /\bpostgresql\b|\bpostgres\b/i },
+  { name: 'MongoDB', pattern: /\bmongodb\b/i },
+  { name: 'HTML', pattern: /\bhtml5?\b/i },
+  { name: 'CSS', pattern: /\bcss3?\b/i },
+  { name: 'jQuery', pattern: /\bjquery\b/i },
+  { name: 'React Native', pattern: /\breact native\b/i },
+  { name: 'React', pattern: /\breact(?:\.js)?\b/i },
+  { name: 'Angular', pattern: /\bangular(?:js)?\b/i },
+  { name: 'Vue.js', pattern: /\bvue(?:\.js)?\b/i },
+  { name: 'Node.js', pattern: /\bnode(?:\.js)?\b/i },
+  { name: 'Laravel', pattern: /\blaravel\b/i },
+  { name: 'WordPress', pattern: /\bwordpress\b/i },
+  { name: 'Shopify', pattern: /\bshopify\b/i },
+  { name: 'Flutter', pattern: /\bflutter\b/i },
+  { name: 'Dart', pattern: /\bdart\b/i },
+  { name: 'Android', pattern: /\bandroid\b/i },
+  { name: 'iOS', pattern: /\bios\b/i },
+  { name: 'Swift', pattern: /\bswift\b/i },
+  { name: 'Kotlin', pattern: /\bkotlin\b/i },
+  { name: 'Git', pattern: /\bgit\b/i },
+  { name: 'Linux', pattern: /\blinux\b|\bubuntu\b/i },
+  { name: 'Docker', pattern: /\bdocker\b/i },
+  { name: 'AWS', pattern: /\baws\b|\bamazon web services\b/i },
+  { name: 'Azure', pattern: /\bazure\b/i },
+  { name: 'REST API', pattern: /\brest(?:ful)? apis?\b/i },
+  { name: 'Selenium', pattern: /\bselenium\b/i },
+  { name: 'Excel', pattern: /\bexcel\b/i },
+  { name: 'Microsoft Office', pattern: /\bms office\b|\bmicrosoft office\b/i },
+  { name: 'Data Entry', pattern: /\bdata entry\b/i },
+  { name: 'Data Analysis', pattern: /\bdata analys(?:is|t)\b/i },
+  { name: 'Power BI', pattern: /\bpower bi\b/i },
+  { name: 'Tableau', pattern: /\btableau\b/i },
+  { name: 'AutoCAD', pattern: /\bautocad\b/i },
+  { name: 'Photoshop', pattern: /\bphotoshop\b/i },
+  { name: 'Illustrator', pattern: /\billustrator\b/i },
+  { name: 'Graphic Design', pattern: /\bgraphic design(?:er)?\b/i },
+  { name: 'SEO', pattern: /\bseo\b/i },
+  { name: 'Digital Marketing', pattern: /\bdigital marketing\b/i },
+  { name: 'Social Media Marketing', pattern: /\bsocial media marketing\b/i },
+  { name: 'Content Writing', pattern: /\bcontent writ(?:ing|er)\b/i },
+  { name: 'Sales', pattern: /\bsales?\b|\bselling\b/i },
+  { name: 'Customer Service', pattern: /\bcustomer service\b|\bcustomer support\b/i },
+  { name: 'Communication', pattern: /\bcommunication skills?\b/i },
+  { name: 'Accounting', pattern: /\baccount(?:ing|ant|ancy)\b/i },
+  { name: 'QuickBooks', pattern: /\bquickbooks\b/i },
+  { name: 'Human Resources', pattern: /\bhuman resources?\b|\bhr\b/i },
+  { name: 'Recruitment', pattern: /\brecruit(?:ment|er|ing)\b/i },
+  { name: 'Project Management', pattern: /\bproject management\b/i },
+  { name: 'Networking', pattern: /\bnetworking\b/i },
+  { name: 'CCNA', pattern: /\bccna\b/i },
+  { name: 'English', pattern: /\benglish\b/i },
+  { name: 'Urdu', pattern: /\burdu\b/i }
+];
+
+function extractPakistanJobSkills(text) {
+  return PAKISTAN_JOB_SKILLS
+    .filter(skill => skill.pattern.test(text))
+    .map(skill => skill.name);
+}
+
+function convertPakistanJobsCsv(text, limit) {
+  const rows = parseCsv(text);
+  if (rows.length < 2) throw new Error('The Pakistan jobs CSV must contain a header and job rows.');
+  const headers = rows[0].map(value => value.trim().toLowerCase());
+  const columns = {
+    title: headers.indexOf('job name'),
+    company: headers.indexOf('company name'),
+    experience: headers.indexOf('experience required'),
+    department: headers.indexOf('department'),
+    description: headers.indexOf('jd'),
+    city: headers.indexOf('city'),
+    postedDate: headers.indexOf('date posted')
+  };
+  if (columns.title < 0 || columns.description < 0) {
+    throw new Error('CSV headers must include Job Name and JD, as in the Pakistan job dataset.');
+  }
+
+  const seen = new Set();
+  const eligibleJobs = [];
+  let rowsWithoutSkills = 0;
+  let duplicateRows = 0;
+  for (const row of rows.slice(1)) {
+    const title = (row[columns.title] || '').trim();
+    const description = row[columns.description] || '';
+    const department = columns.department < 0 ? '' : (row[columns.department] || '').trim();
+    const requiredSkills = extractPakistanJobSkills(`${title} ${description}`);
+    if (!title || !requiredSkills.length) {
+      rowsWithoutSkills++;
+      continue;
+    }
+
+    const company = columns.company < 0
+      ? 'Company not provided'
+      : (row[columns.company] || '').trim() || 'Company not provided';
+    const duplicateKey = `${company.toLocaleLowerCase()}|${title.toLocaleLowerCase()}`;
+    if (seen.has(duplicateKey)) {
+      duplicateRows++;
+      continue;
+    }
+    seen.add(duplicateKey);
+    eligibleJobs.push({
+      company,
+      title,
+      requiredSkills,
+      experienceRequirements: columns.experience < 0
+        ? 'Not specified' : (row[columns.experience] || '').trim() || 'Not specified',
+      department,
+      city: columns.city < 0 ? '' : (row[columns.city] || '').trim(),
+      postedDate: columns.postedDate < 0 ? '' : (row[columns.postedDate] || '').trim()
+    });
+  }
+  if (!eligibleJobs.length) {
+    throw new Error('No job rows contained a skill keyword recognized by the importer.');
+  }
+  return {
+    jobs: eligibleJobs.slice(0, limit),
+    eligibleCount: eligibleJobs.length,
+    rowsWithoutSkills,
+    duplicateRows
+  };
 }
 
 function convertEscoCsv(text) {
@@ -604,14 +794,106 @@ document.querySelector('#dataset-form').addEventListener('submit', async event =
   }
 });
 
+document.querySelector('#pakistan-jobs-form').addEventListener('submit', async event => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const fields = new FormData(form);
+  try {
+    const file = fields.get('pakistanFile');
+    const limit = Number(fields.get('limit'));
+    if (!file || file.size === 0) throw new Error('Choose the Pakistan job dataset CSV.');
+    if (file.size > 5_000_000) throw new Error('The dataset CSV must be smaller than 5 MB.');
+    if (!Number.isInteger(limit) || limit < 1 || limit > 100) {
+      throw new Error('Choose an import limit between 1 and 100 jobs.');
+    }
+
+    const converted = convertPakistanJobsCsv(await file.text(), limit);
+    let importedCount;
+    let duplicateCount;
+    if (staticDemo) {
+      const availableSlots = 100 - state.jobs.length;
+      if (availableSlots <= 0) throw new Error('The public demo already has 100 jobs; remove some before importing.');
+      const existing = new Set(state.jobs.map(job =>
+        `${job.company.toLocaleLowerCase()}|${job.title.toLocaleLowerCase()}`));
+      const importedJobs = [];
+      duplicateCount = converted.duplicateRows;
+      for (const job of converted.jobs) {
+        const key = `${job.company.toLocaleLowerCase()}|${job.title.toLocaleLowerCase()}`;
+        if (existing.has(key)) {
+          duplicateCount++;
+          continue;
+        }
+        if (importedJobs.length >= availableSlots) break;
+        existing.add(key);
+        importedJobs.push({
+          ...job,
+          id: createLocalId(),
+          source: `${PAKISTAN_DATASET_CITATION} · Department: ${job.department || 'Not specified'} · City: ${job.city || 'Not specified'} · Posted: ${job.postedDate || 'Not specified'}`
+        });
+      }
+      writeLocalRecords('skillbridge-jobs', [...state.jobs, ...importedJobs]);
+      importedCount = importedJobs.length;
+    } else {
+      const result = await request('/api/dataset/pakistan/import', {
+        method: 'POST',
+        body: JSON.stringify({ jobs: converted.jobs })
+      });
+      importedCount = result.importedCount;
+      duplicateCount = converted.duplicateRows + result.duplicateCount;
+    }
+
+    form.reset();
+    clearAlgorithm();
+    await refresh();
+    const rowsOutsideBatch = Math.max(0, converted.eligibleCount - converted.jobs.length);
+    const batchNotice = rowsOutsideBatch
+      ? ` ${rowsOutsideBatch} more eligible rows were outside this batch.`
+      : '';
+    showToast(`Imported ${importedCount} jobs; skipped ${duplicateCount} duplicates and ${converted.rowsWithoutSkills} rows without recognized skill keywords.${batchNotice}`);
+  } catch (error) {
+    showToast(error.message, true);
+  }
+});
+
+document.querySelector('#candidate-dataset-form').addEventListener('submit', async event => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const fields = new FormData(form);
+  try {
+    if (staticDemo) {
+      throw new Error('Candidate dataset import is available only in the local Java app for privacy.');
+    }
+    const file = fields.get('candidateFile');
+    const limit = Number(fields.get('limit'));
+    if (!file || file.size === 0) throw new Error('Choose the candidate dataset CSV.');
+    if (file.size > 60_000_000) throw new Error('The candidate CSV must be smaller than 60 MB.');
+    if (!Number.isInteger(limit) || limit < 1 || limit > 100) {
+      throw new Error('Choose an import limit between 1 and 100 profiles.');
+    }
+
+    const converted = convertCandidateDatasetCsv(await file.text(), limit);
+    const result = await request('/api/dataset/candidates/import', {
+      method: 'POST',
+      body: JSON.stringify({ candidates: converted.candidates })
+    });
+    form.reset();
+    clearAlgorithm();
+    await refresh();
+    showToast(`Imported ${result.importedCount} of ${converted.eligibleCount} skill-bearing profiles; skipped ${result.duplicateCount} duplicates and ${converted.rowsWithoutSkills} rows without skills.`);
+  } catch (error) {
+    showToast(error.message, true);
+  }
+});
+
 document.querySelector('#candidate-form').addEventListener('submit', async event => {
   event.preventDefault();
   const form = event.currentTarget;
   const fields = new FormData(form);
   try {
     const candidate = {
-    id: staticDemo ? createLocalId() : undefined,
+      id: staticDemo ? createLocalId() : undefined,
       name: String(fields.get('name')).trim(),
+      category: String(fields.get('category') || '').trim() || 'Not specified',
       education: String(fields.get('education')).trim(),
       experience: String(fields.get('experience')).trim(),
       skills: readSkills(String(fields.get('skills')))

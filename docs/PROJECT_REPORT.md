@@ -24,7 +24,7 @@ This table maps the project to the assessment rubric. It is an evidence checklis
 
 | Assessment criterion | Marks | Project evidence and presentation plan | Current evidence status |
 |---|---:|---|---|
-| Real-world problem and dataset understanding | 2 | Sections 2, 4, and 5 explain the job-matching use case and ESCO source; the dashboard has an attributed ESCO-subset importer. | Import workflow is implemented, but genuine ESCO rows are not bundled. Import a verified subset and record its release/language before presenting it as dataset evidence. |
+| Real-world problem and dataset understanding | 2 | Sections 2, 4, and 5 explain job matching and cite the Kaggle Pakistan job-postings dataset; the dashboard imports an attributed CSV subset. | The importer is implemented and the supplied CSV was inspected (6,680 rows). Import it in the local app and verify the resulting records before claiming a live dataset demonstration. The raw CSV is not bundled. |
 | Graph or tree representation | 2 | Sections 6–8 define candidate/job vertices, eligible edges, weights, and why the graph is bipartite, weighted, and undirected. | Explained and represented in the interactive graph. |
 | Implementation of three algorithms | 6 | Sections 9–11 describe Java BFS, DFS, and Kuhn augmenting-path matching, with pseudocode and complexity. | Algorithms are implemented manually; execution of the Java test programs is still pending in this environment. |
 | Correctness and step-by-step visualization | 3 | The dashboard exposes traversal/matching traces, visited/current nodes, selected edges, and previous/next/reset controls. Section 14 lists focused correctness scenarios. | Controls and traces are implemented. Capture actual application screenshots and run the Java tests before submission. |
@@ -38,9 +38,15 @@ The model can demonstrate how a career center, training program, or employment s
 
 ## 5. Dataset source and description
 
-The planned public vocabulary is the European Commission's **European Skills, Competences, Qualifications and Occupations (ESCO)** classification: <https://esco.ec.europa.eu/>. ESCO provides occupation and skill concepts and links between them. The application accepts a manageable subset transformed into an `occupation,skills` CSV; import records retain the release and official source URL. The official download page is <https://esco.ec.europa.eu/en/use-esco/download>; it lets users choose version, classification content, language, and file type, and its download flow may require accepting a privacy statement and requesting a download link.
+The primary public dataset selected for this project is **Pakistan's Job Market**, published on Kaggle by **Zeeshan-ul-hassan Usmani**: <https://www.kaggle.com/datasets/zusmani/pakistans-job-market>. Its Kaggle description reports close to 7,000 job openings in Pakistan from December 2019 to March 2021, with job title, department, experience, posting date, city, job type, description, and a post label. The CSV supplied for this project contains 6,680 data rows with those fields.
 
-No ESCO records are bundled in this project. The demo candidates and jobs in `README.md` are manually authored and are not represented as public dataset records. To import genuine records, download a chosen version/language and the corresponding occupation-skill relations from ESCO, map preferred labels and linked skills to the documented CSV format, and preserve the release, language, retrieval/source details, and attribution/license notice supplied with that download.
+Kaggle lists the data-file terms as **“Data files © Original Authors”** and does not provide an open license identifier. The raw CSV is not committed or redistributed in this repository. The local dashboard accepts a user-authorized copy and imports at most 100 records per batch, retaining dataset attribution and available department, city, and posting-date metadata. The user must verify they have permission to use their copy.
+
+The source has no structured skill-requirements column. To make skill-based matching possible, the importer applies a transparent built-in keyword list to the job name and description. Extracted terms (such as Java, SQL, Excel, Sales, or Customer Service) are **estimated skill tags**, not employer-verified requirements. Rows with no recognized terms and duplicate company/title records are skipped. This assumption must be explained in the presentation.
+
+The README's hand-authored records are only test examples and are not dataset rows. The app also retains an optional ESCO occupation importer, but ESCO is not the primary dataset used for this project.
+
+The user also supplied a separate candidate `train.csv` with 2,257 rows and structured `category`, `skills`, `education`, and `experience` fields, alongside `text` and `html` resume columns. Its source and license are not identified by the file, so it is supplementary user-provided input, **not a verified public dataset** and not the cited source for the public-dataset requirement. The local-only importer creates anonymous candidate labels and stores only those four structured fields plus extracted skills; it ignores the CSV ID and raw resume text/HTML. The original file is not bundled. Verify its provenance, processing permission, and privacy before using or presenting it.
 
 ## 6. Graph representation
 
@@ -147,13 +153,15 @@ Kuhn maximizes **cardinality** (the number of assignments), not the sum of edge 
 
 ## 13. Application screenshots
 
-No screenshots are embedded yet: the application must first be run on a computer with JDK 17+ and a browser. Do not treat mockups or test data as screenshots. After running `README.md` setup, capture these actual application states with Windows Snipping Tool and save them in `docs/screenshots/`:
+No screenshots are embedded yet. Do not treat mockups or test data as screenshots. After running `README.md` setup, capture these actual application states with Windows Snipping Tool and save them in `docs/screenshots/`:
 
 1. `dashboard.png` — empty/overview dashboard and statistics.
 2. `candidate-job-data.png` — entered candidates, jobs, and skill-match table.
 3. `graph-bfs-step.png` — graph with a BFS step selected and visited nodes highlighted.
 4. `kuhn-assignment.png` — final assignments and a reassignment step.
-5. `esco-import.png` — import panel and source-attributed records, only if genuine ESCO data has been imported.
+5. `pakistan-dataset.png` — imported source-attributed jobs after importing the provided CSV.
+6. `candidate-dataset.png` — a small anonymized candidate sample imported from the local `train.csv`.
+7. `esco-import.png` — only if a genuine ESCO subset has been imported.
 
 This evidence is intentionally marked pending rather than fabricated.
 
@@ -163,14 +171,16 @@ Dependency-free executable tests are in `src/test/java/jobmatching/GraphAlgorith
 
 | Scenario | Expected check | Execution status in this environment |
 |---|---|---|
-| Multiple candidates/jobs and shared skills | BFS/DFS orders and eligible edge count | Not run: JDK unavailable |
-| Kuhn reassignment | Finds two assignments where a greedy first choice would block Ben | Not run: JDK unavailable |
-| More candidates than jobs | No duplicate job assignment; unmatched candidate reported | Not run: JDK unavailable |
-| No shared skills / no jobs | No graph edge and zero assignments | Not run: JDK unavailable |
-| Candidate/job validation and duplicates | Duplicate name and company/title rejected | Not run: JDK unavailable |
-| Local persistence and deletion | Saved records survive reload; deletion persists | Not run: JDK unavailable |
+| Multiple candidates/jobs and shared skills | BFS/DFS orders and eligible edge count | Passed with JDK 25 |
+| Kuhn reassignment | Finds two assignments where a greedy first choice would block Ben | Passed with JDK 25 |
+| More candidates than jobs | No duplicate job assignment; unmatched candidate reported | Passed with JDK 25 |
+| No shared skills / no jobs | No graph edge and zero assignments | Passed with JDK 25 |
+| Candidate/job validation and duplicates | Duplicate name and company/title rejected | Passed with JDK 25 |
+| Candidate CSV import and duplicates | Anonymous profile, category, source note, duplicate handling, and no raw resume fields persisted | Passed with JDK 25 |
+| Pakistan dataset import and duplicates | Source attribution retained; duplicate company/title rows reported | Passed with JDK 25 |
+| Local persistence and deletion | Saved records survive reload; deletion persists | Passed with JDK 25 |
 
-Run both programs using the PowerShell commands in `README.md`; successful execution prints `All graph algorithm tests passed.` and `All data manager tests passed.` Those success messages are expected assertions, not a claim that the tests were executed in this environment.
+Both programs were compiled and executed with JDK 25; they printed `All graph algorithm tests passed.` and `All data manager tests passed.` The candidate importer is covered by the data-manager test; verify the browser upload in the local Java app using the instructions in `README.md`.
 
 ## 15. Limitations
 
@@ -179,7 +189,8 @@ Run both programs using the PowerShell commands in `README.md`; successful execu
 - Local JSON storage is intended for a classroom demonstration, not concurrent production use.
 - There is no authentication or multi-user access control; the server binds to loopback.
 - Vis.js Network is loaded from a pinned CDN, so the interactive visualization requires internet access.
-- ESCO data is not bundled. The importer relies on the user to select genuine, correctly attributed source data.
+- The raw Pakistan dataset is not bundled because Kaggle lists its data files as © Original Authors. The importer relies on the user to select an authorized copy.
+- Skill tags for the Pakistan dataset are keyword-derived estimates because the source has no structured required-skills field; the keyword list can miss skills or tag incidental mentions.
 - The Vercel open-demo build is a separate Node.js serverless adapter; its records are browser-local and its calculation requests are sent to Vercel. The academic/local backend and primary algorithm implementation remain Java.
 - The project is educational and must not make hiring decisions without human review.
 

@@ -23,10 +23,14 @@ Discrete Mathematics · Weighted Bipartite Graphs · BFS · DFS · Kuhn Matching
 
 ## Slide 4 — Dataset
 
-- Source planned/imported through the app: European Commission ESCO classification.
-- Use an official version/language and the linked occupation-skill relations.
-- Record release, URL, language, and attribution.
-- The demo records in the README are manually created test examples, not ESCO data.
+- Source: **Pakistan's Job Market**, Kaggle, by Zeeshan-ul-hassan Usmani.
+- Kaggle describes close to 7,000 postings from December 2019 to March 2021; the supplied CSV has 6,680 rows.
+- Fields include job title, company, job type, experience, department, description, city, and posting date.
+- The source has no structured skill field. The importer adds estimated tags by scanning the title and description with a keyword list.
+- Kaggle says “Data files © Original Authors”; the source CSV is not bundled. Use only a copy you are authorized to use.
+- A separate user-supplied candidate `train.csv` has 2,257 profiles, but its source/license is unknown. Do not call it a public dataset. The local-only importer uses its structured skills/category/education/experience and excludes IDs and raw resume text/HTML.
+- Do not use the candidate CSV in the hosted demo or show personal resume information.
+- README sample records are manual test examples, not dataset rows.
 
 ## Slide 5 — Graph representation
 
@@ -74,19 +78,20 @@ Explain `V` as vertices and `E` as eligible edges.
 ## Slide 10 — Live demonstration
 
 1. Start the server using the README PowerShell commands.
-2. With an empty dataset, add Asha (BSc Computing, 1 year, Java and SQL), Ben (BSc Computing, entry level, Java), and Chen (BS Mathematics, entry level, Go), in that order.
-3. Add Northstar Labs — Developer (Java) first, then Cedar Analytics — Data Assistant (SQL). Show that Chen has no edge.
-4. Select Asha and step through BFS, then DFS; point out the queue/current node, visited nodes, selected edge, and traversal order.
-5. Run Kuhn matching. Asha first takes Developer; Ben then triggers reassignment of Asha to Data Assistant, leaving Developer for Ben. Chen remains unmatched.
-6. Confirm there are two assignments for two distinct jobs, then add another candidate with no shared skill and verify no edge appears.
-7. Optionally import a verified ESCO subset and point out its source label.
+2. In the local Java app, open **Candidate data** and import a small sample from `train.csv`. Explain that its source/license is unknown, the labels are anonymized, and raw resume text/HTML is ignored.
+3. Open **Pakistan jobs**, import 25 rows from the supplied CSV, and explain the Kaggle source and keyword-derived skill-tag limitation.
+4. Add a candidate with skills shown on an imported role; demonstrate the recommendation percentage and missing skills.
+5. Select the candidate and step through BFS, then DFS; point out the current node, visited nodes, selected edge, and traversal order.
+6. Run Kuhn matching and confirm that no job is assigned to two candidates.
+7. For a guaranteed reassignment example, use a clean data file and enter Asha (Java, SQL), Ben (Java), Chen (Go), Developer (Java), and Data Assistant (SQL), in that order. Show Asha moving to Data Assistant so Ben can take Developer.
 
-For the Vercel public demo, explain that each browser stores its own synthetic records and sends them to stateless calculation functions; do not enter real candidate data.
+For the Vercel public demo, explain that each browser stores its own synthetic records and sends them to stateless calculation functions; candidate dataset import is disabled there, and real candidate data must not be entered.
 
 ## Slide 11 — Testing and limitations
 
 - Tie the evidence back to the rubric: problem/dataset (2), graph representation (2), three algorithms (6), correctness/visualization (3), manual explanation (4), viva/live demo (2), and report (1).
-- Be transparent: genuine ESCO rows are not bundled, Java test execution is pending, and real screenshots must be captured from the running app.
+- Be transparent: the Kaggle CSV is imported from an authorized local copy and is not bundled; the supplementary candidate CSV has unknown provenance/license and is not claimed as public. Real screenshots must be captured from the running app.
+- Imported Pakistan dataset skill tags are heuristics, not employer-authored requirements; Kaggle lists the files as “Data files © Original Authors.”
 - Show the provided algorithm and data-manager test commands/results after execution.
 - Mention exact text skill matching, local JSON storage, and no experience filtering.
 - Distinguish maximum cardinality from maximum weight.
