@@ -165,6 +165,11 @@ function renderMatches() {
 function renderNetwork() {
   const message = document.querySelector('#network-message');
   const container = document.querySelector('#network');
+  document.querySelector('#graph-candidate-count').textContent =
+    state.graph.nodes.filter(node => node.type === 'candidate').length;
+  document.querySelector('#graph-job-count').textContent =
+    state.graph.nodes.filter(node => node.type === 'job').length;
+  document.querySelector('#graph-edge-count').textContent = state.graph.edges.length;
   if (!window.vis || !window.vis.Network || !window.vis.DataSet) {
     message.textContent = 'Graph renderer could not load. Check the internet connection used for the Vis.js Network CDN.';
     return;

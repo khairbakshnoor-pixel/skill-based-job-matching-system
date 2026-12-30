@@ -23,7 +23,7 @@
         <a class="nav-link" href="#jobs"><span>▤</span> Available jobs</a>
         <a class="nav-link" href="#dataset"><span>⇧</span> ESCO data</a>
         <a class="nav-link" href="#matches"><span>⌘</span> Skill matches</a>
-        <a class="nav-link" href="#algorithms"><span>↻</span> Algorithms</a>
+        <a class="nav-link" href="#algorithms"><span>↻</span> Algorithm lab</a>
         <a class="nav-link" href="#graph-data"><span>◇</span> Graph view</a>
       </nav>
       <div class="sidebar-note">
@@ -128,49 +128,86 @@
         </div>
       </section>
 
-      <section class="panel page-section" id="algorithms">
+      <section class="workspace-grid page-section" id="algorithm-workspace">
+      <section class="panel page-section algorithm-panel" id="algorithms">
         <div class="panel-heading">
-          <div><p class="eyebrow">GRAPH ALGORITHMS</p><h2>Explore the candidate-job graph</h2><p class="panel-description">Run BFS or DFS from a candidate, or find a maximum-cardinality assignment with Kuhn’s algorithm.</p></div>
+        <div><p class="eyebrow">ALGORITHM LAB</p><h2>Plan an exploration</h2><p class="panel-description">Choose a candidate and watch the graph update as the algorithm runs.</p></div>
+        <span class="panel-icon">↻</span>
         </div>
         <div class="algorithm-toolbar">
-          <label class="filter-label">Starting candidate<select id="algorithm-candidate"><option value="">Select a candidate</option></select></label>
-          <div class="algorithm-buttons">
-            <button class="button button-outline" id="run-bfs" type="button">Run BFS</button>
-            <button class="button button-outline" id="run-dfs" type="button">Run DFS</button>
-            <button class="button button-primary" id="run-matching" type="button">Run maximum matching</button>
-          </div>
+        <label class="filter-label">Starting candidate<select id="algorithm-candidate"><option value="">Select a candidate</option></select></label>
+        <div class="algorithm-buttons" aria-label="Choose a graph algorithm">
+          <button class="algorithm-card" id="run-bfs" type="button">
+            <span class="algorithm-index">01</span>
+            <span class="algorithm-copy"><strong>Breadth-first search</strong><small>Explore connections level by level</small></span>
+            <span class="algorithm-complexity">O(V + E)</span>
+          </button>
+          <button class="algorithm-card" id="run-dfs" type="button">
+            <span class="algorithm-index">02</span>
+            <span class="algorithm-copy"><strong>Depth-first search</strong><small>Follow a path, then backtrack</small></span>
+            <span class="algorithm-complexity">O(V + E)</span>
+          </button>
+          <button class="algorithm-card matching-card" id="run-matching" type="button">
+            <span class="algorithm-index">03</span>
+            <span class="algorithm-copy"><strong>Kuhn maximum matching</strong><small>Find distinct candidate-job assignments</small></span>
+            <span class="algorithm-complexity">O(VE)</span>
+          </button>
         </div>
-        <div class="step-controls">
-          <div class="step-count" id="step-count">No algorithm run yet</div>
-          <div class="step-buttons">
-            <button class="button button-small" id="previous-step" type="button" disabled>← Previous</button>
-            <button class="button button-small" id="next-step" type="button" disabled>Next →</button>
-            <button class="button button-small button-quiet" id="reset-steps" type="button" disabled>Reset</button>
-          </div>
+        </div>
+        <div class="step-heading">
+          <strong>Step-by-step walkthrough</strong>
+          <span class="step-count" id="step-count">No algorithm run yet</span>
         </div>
         <div class="algorithm-step" id="algorithm-step" aria-live="polite">
           <strong>Ready to explore</strong><span>Select a candidate and choose an algorithm to see its steps.</span>
         </div>
+        <div class="step-controls">
+          <div class="step-buttons">
+            <button class="button button-small" id="previous-step" type="button" disabled>← Previous</button>
+            <button class="button button-small button-next" id="next-step" type="button" disabled>Next step →</button>
+            <button class="button button-small button-quiet" id="reset-steps" type="button" disabled>Reset</button>
+          </div>
+        </div>
         <div class="algorithm-summary" id="algorithm-summary"></div>
+      </section>
+
+      <section class="panel page-section" id="graph-data">
+        <div class="graph-header">
+          <div class="panel-heading"><div><p class="eyebrow">LIVE BIPARTITE GRAPH</p><h2>Candidate and job network</h2></div></div>
+          <div class="graph-stats" aria-live="polite">
+            <span><strong id="graph-candidate-count">0</strong> candidates</span>
+            <span><strong id="graph-job-count">0</strong> jobs</span>
+            <span><strong id="graph-edge-count">0</strong> connections</span>
+          </div>
+        </div>
+        <p class="panel-description">Select a candidate node to set the starting point. Edge labels show the skill-match percentage.</p>
+        <div class="graph-explainer"><span class="legend-dot candidate-dot"></span> Candidate <span class="legend-dot job-dot"></span> Job <span class="legend-dot visited-dot"></span> Visited <span class="legend-dot current-dot"></span> Current <span class="legend-line matching-line"></span> Matched edge</div>
+        <div id="network" class="network" role="img" aria-label="Interactive graph connecting candidates to jobs"></div>
+        <p id="network-message" class="network-message">Graph visualization is loading…</p>
+        <p class="graph-note">A line appears only when at least one required skill matches. Edge weight = matching required skills ÷ total required job skills × 100.</p>
+        <details class="edge-details">
+          <summary>View connection details</summary>
+          <div class="table-wrap">
+            <table><thead><tr><th>Candidate vertex</th><th>Job vertex</th><th>Edge weight</th></tr></thead>
+              <tbody id="graph-table"><tr><td class="table-empty" colspan="3">No matching edges yet.</td></tr></tbody>
+            </table>
+          </div>
+        </details>
+        <p class="graph-note">This project graph is undirected: a candidate-job connection represents the same relationship in either direction. A connection’s weight indicates its matching percentage.</p>
+      </section>
+
+      </section>
+
+      <section class="panel page-section assignment-panel" id="algorithm-results">
+        <div class="panel-heading">
+          <div><p class="eyebrow">MATCHING RESULT</p><h2>Distinct job assignments</h2><p class="panel-description">Kuhn’s algorithm maximizes the number of assignments, not the sum of match percentages.</p></div>
+        </div>
         <div class="table-wrap">
           <table><thead><tr><th>Candidate</th><th>Assigned job</th><th>Match percentage</th><th>Shared skills</th></tr></thead>
             <tbody id="assignment-table"><tr><td class="table-empty" colspan="4">Run maximum matching to calculate assignments.</td></tr></tbody>
           </table>
         </div>
-        <p class="graph-note"><strong>Important:</strong> Kuhn’s algorithm maximizes the number of assignments, not the sum of match percentages. Percentages describe eligible edges; they do not make this a maximum-weight matching algorithm.</p>
-      </section>
-
-      <section class="panel page-section" id="graph-data">
-        <div class="panel-heading"><div><p class="eyebrow">INTERACTIVE BIPARTITE GRAPH</p><h2>Candidate and job network</h2><p class="panel-description">Candidates are placed on the left; jobs are on the right. Edge labels show the matching percentage.</p></div></div>
-        <div class="graph-explainer"><span class="legend-dot candidate-dot"></span> Candidate <span class="legend-dot job-dot"></span> Job <span class="legend-dot visited-dot"></span> Visited <span class="legend-dot current-dot"></span> Current <span class="legend-line matching-line"></span> Matched edge</div>
-        <div id="network" class="network" role="img" aria-label="Interactive graph connecting candidates to jobs"></div>
-        <p id="network-message" class="network-message">Graph visualization is loading…</p>
-        <div class="table-wrap">
-          <table><thead><tr><th>Candidate vertex</th><th>Job vertex</th><th>Edge weight</th></tr></thead>
-            <tbody id="graph-table"><tr><td class="table-empty" colspan="3">No matching edges yet.</td></tr></tbody>
-          </table>
-        </div>
-        <p class="graph-note">This project graph is undirected: a candidate-job connection represents the same relationship in either direction. A connection’s weight indicates its matching percentage.</p>
+        <p class="graph-note">Match percentages describe edge suitability; Kuhn does not optimize the total percentage. A job can appear in at most one assignment.</p>
       </section>
 
       <div id="toast" class="toast" role="status" aria-live="polite"></div>
