@@ -1,5 +1,7 @@
 # SkillBridge — Skill-Based Job Matching System
 
+Discrete Mathematics project: Java local app with a serverless Vercel demo and graph algorithms.
+
 A local Java 17 application for demonstrating a skill-based weighted bipartite graph, plus a Vercel public-demo build. The academic/local backend uses Java's built-in `HttpServer`; BFS, DFS, and Kuhn matching are implemented manually in Java. The Vercel demo uses Node.js serverless calculation endpoints and browser-local record storage. Vis.js Network is used only to render the graph.
 
 ## Features
