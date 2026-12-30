@@ -81,7 +81,7 @@ Explain `V` as vertices and `E` as eligible edges.
 2. In the local Java app, open **Candidate data** and import a small sample from `train.csv`. Explain that its source/license is unknown, the labels are anonymized, and raw resume text/HTML is ignored.
 3. Open **Pakistan jobs**, import 25 rows from the supplied CSV, and explain the Kaggle source and keyword-derived skill-tag limitation.
 4. Add a candidate with skills shown on an imported role; demonstrate the recommendation percentage and missing skills.
-5. Select the candidate and step through BFS, then DFS; point out the current node, visited nodes, selected edge, and traversal order.
+5. Select the candidate and step through BFS, then DFS; point out the current node, visited nodes, selected edge, and traversal order. Demonstrate Previous, Next, Auto play, and Reset in the dark graph workspace.
 6. Run Kuhn matching and confirm that no job is assigned to two candidates.
 7. For a guaranteed reassignment example, use a clean data file and enter Asha (Java, SQL), Ben (Java), Chen (Go), Developer (Java), and Data Assistant (SQL), in that order. Show Asha moving to Data Assistant so Ben can take Developer.
 

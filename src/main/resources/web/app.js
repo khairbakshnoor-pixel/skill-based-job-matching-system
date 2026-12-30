@@ -7,7 +7,8 @@ const state = {
   nodeSet: null,
   edgeSet: null,
   algorithm: null,
-  stepIndex: 0
+  stepIndex: 0,
+  autoPlayTimer: null
 };
 const staticDemo = window.SKILLBRIDGE_STATIC_DEMO === true;
 const PAKISTAN_DATASET_CITATION =
@@ -190,11 +191,11 @@ function renderNetwork() {
     nodes.push({
       ...node,
       x: -250,
-      y: (index - (candidates.length - 1) / 2) * 100,
+      y: (index - (candidates.length - 1) / 2) * 76,
       fixed: { x: true, y: true },
       shape: 'dot',
       size: 23,
-      color: { background: '#397cdb', border: '#225fb7', highlight: { background: '#397cdb', border: '#17498f' } },
+      color: { background: '#6e99f2', border: '#a9c2ff', highlight: { background: '#6e99f2', border: '#d3e0ff' } },
       font: { color: '#ffffff', size: 12, face: 'Arial' },
       borderWidth: 2
     });
@@ -203,11 +204,11 @@ function renderNetwork() {
     nodes.push({
       ...node,
       x: 250,
-      y: (index - (jobs.length - 1) / 2) * 100,
+      y: (index - (jobs.length - 1) / 2) * 76,
       fixed: { x: true, y: true },
       shape: 'box',
       margin: 11,
-      color: { background: '#8b69d6', border: '#6f4fb5', highlight: { background: '#8b69d6', border: '#513596' } },
+      color: { background: '#edae3b', border: '#ffd37f', highlight: { background: '#edae3b', border: '#ffe8b7' } },
       font: { color: '#ffffff', size: 11, face: 'Arial' },
       borderWidth: 2
     });
@@ -215,9 +216,9 @@ function renderNetwork() {
   const edges = state.graph.edges.map(edge => ({
     ...edge,
     id: `${edge.from}|${edge.to}`,
-    color: { color: '#b8c6d8', highlight: '#4183df' },
+    color: { color: '#59677b', highlight: '#38c98b' },
     width: Math.max(1, Number(edge.weight) / 35),
-    font: { color: '#66778e', size: 10, background: '#ffffff', strokeWidth: 0 }
+    font: { color: '#c4cedc', size: 10, background: '#151e2d', strokeWidth: 0 }
   }));
   state.nodeSet = new vis.DataSet(nodes);
   state.edgeSet = new vis.DataSet(edges);
@@ -226,7 +227,7 @@ function renderNetwork() {
     physics: { enabled: false },
     interaction: { hover: true, dragNodes: false, zoomView: true },
     edges: { smooth: false, selectionWidth: 2 },
-    nodes: { shadow: { enabled: true, color: '#10274718', size: 5, x: 0, y: 2 } }
+    nodes: { shadow: { enabled: true, color: '#00000066', size: 5, x: 0, y: 2 } }
   };
   if (!state.network) {
     state.network = new vis.Network(container, data, options);
@@ -245,6 +246,7 @@ function renderNetwork() {
 }
 
 function clearAlgorithm() {
+  stopAutoPlay();
   state.algorithm = null;
   state.stepIndex = 0;
   document.querySelector('#algorithm-step').replaceChildren(
@@ -260,6 +262,37 @@ function clearAlgorithm() {
   highlightNetwork(null);
 }
 
+function stopAutoPlay() {
+  if (state.autoPlayTimer !== null) {
+    window.clearInterval(state.autoPlayTimer);
+    state.autoPlayTimer = null;
+  }
+  const button = document.querySelector('#auto-play');
+  if (button) {
+    button.textContent = 'Auto play';
+    button.setAttribute('aria-pressed', 'false');
+  }
+}
+
+function toggleAutoPlay() {
+  if (state.autoPlayTimer !== null) {
+    stopAutoPlay();
+    return;
+  }
+  if (!state.algorithm || state.algorithm.result.steps.length < 2) return;
+  if (state.stepIndex >= state.algorithm.result.steps.length - 1) state.stepIndex = 0;
+  state.autoPlayTimer = window.setInterval(() => {
+    if (!state.algorithm || state.stepIndex >= state.algorithm.result.steps.length - 1) {
+      stopAutoPlay();
+      showAlgorithmStep();
+      return;
+    }
+    state.stepIndex++;
+    showAlgorithmStep();
+  }, 900);
+  showAlgorithmStep();
+}
+
 function currentAlgorithmStep() {
   return state.algorithm && state.algorithm.result.steps[state.stepIndex];
 }
@@ -269,6 +302,10 @@ function showAlgorithmStep() {
   const { type, result } = state.algorithm;
   const step = currentAlgorithmStep();
   const stepCount = result.steps.length;
+  if (state.autoPlayTimer !== null && state.stepIndex >= stepCount - 1) stopAutoPlay();
+  document.querySelector('#run-bfs').classList.toggle('algorithm-active', type === 'BFS');
+  document.querySelector('#run-dfs').classList.toggle('algorithm-active', type === 'DFS');
+  document.querySelector('#run-matching').classList.toggle('algorithm-active', type === 'Kuhn maximum matching');
   const stepBox = document.querySelector('#algorithm-step');
   const stepNumber = step ? step.stepNumber : 0;
   stepBox.replaceChildren();
@@ -316,6 +353,10 @@ function showAlgorithmStep() {
     : 'No steps to display';
   document.querySelector('#previous-step').disabled = !step || state.stepIndex === 0;
   document.querySelector('#next-step').disabled = !step || state.stepIndex >= stepCount - 1;
+  const autoPlayButton = document.querySelector('#auto-play');
+  autoPlayButton.disabled = !step || stepCount < 2;
+  autoPlayButton.textContent = state.autoPlayTimer === null ? 'Auto play' : 'Pause';
+  autoPlayButton.setAttribute('aria-pressed', String(state.autoPlayTimer !== null));
   document.querySelector('#reset-steps').disabled = !step || state.stepIndex === 0;
   highlightNetwork(step);
 }
@@ -365,15 +406,15 @@ function highlightNetwork(step) {
   for (const node of state.graph.nodes) {
     const isCurrent = node.id === currentNode;
     const isVisited = visited.has(node.id);
-    let background = node.type === 'candidate' ? '#397cdb' : '#8b69d6';
-    let border = node.type === 'candidate' ? '#225fb7' : '#6f4fb5';
+    let background = node.type === 'candidate' ? '#6e99f2' : '#edae3b';
+    let border = node.type === 'candidate' ? '#a9c2ff' : '#ffd37f';
     if (isVisited) {
-      background = '#32a879';
-      border = '#21865e';
+      background = '#38c98b';
+      border = '#a1f0cc';
     }
     if (isCurrent) {
-      background = '#efb348';
-      border = '#cc8c19';
+      background = '#f5b941';
+      border = '#ffe3a1';
     }
     state.nodeSet.update({
       id: node.id,
@@ -387,13 +428,14 @@ function highlightNetwork(step) {
     const isMatched = matchedEdges.has(id);
     state.edgeSet.update({
       id,
-      color: { color: isSelected ? '#e2a020' : isMatched ? '#29a375' : '#b8c6d8' },
+      color: { color: isSelected || isMatched ? '#38c98b' : '#59677b' },
       width: isSelected ? 4 : isMatched ? 3 : Math.max(1, Number(edge.weight) / 35)
     });
   }
 }
 
 async function runTraversal(kind) {
+  stopAutoPlay();
   const candidateId = document.querySelector('#algorithm-candidate').value;
   if (!candidateId) {
     showToast('Add or select a candidate to start the traversal.', true);
@@ -421,6 +463,7 @@ async function runTraversal(kind) {
 }
 
 async function runMatching() {
+  stopAutoPlay();
   try {
     const result = staticDemo
       ? await request('/api/algorithm', {
@@ -976,18 +1019,22 @@ document.querySelector('#run-bfs').addEventListener('click', () => runTraversal(
 document.querySelector('#run-dfs').addEventListener('click', () => runTraversal('DFS'));
 document.querySelector('#run-matching').addEventListener('click', runMatching);
 document.querySelector('#previous-step').addEventListener('click', () => {
+  stopAutoPlay();
   if (state.algorithm && state.stepIndex > 0) {
     state.stepIndex--;
     showAlgorithmStep();
   }
 });
 document.querySelector('#next-step').addEventListener('click', () => {
+  stopAutoPlay();
   if (state.algorithm && state.stepIndex < state.algorithm.result.steps.length - 1) {
     state.stepIndex++;
     showAlgorithmStep();
   }
 });
+document.querySelector('#auto-play').addEventListener('click', toggleAutoPlay);
 document.querySelector('#reset-steps').addEventListener('click', () => {
+  stopAutoPlay();
   if (state.algorithm) {
     state.stepIndex = 0;
     showAlgorithmStep();

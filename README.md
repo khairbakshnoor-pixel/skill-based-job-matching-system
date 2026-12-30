@@ -8,7 +8,7 @@ A local Java 17 application for demonstrating a skill-based weighted bipartite g
 
 - Candidate and job create/list/delete flows, input checks, duplicate checks, and JSON-file persistence.
 - Matching percentage, matched/missing skills, and graph edges only when at least one required skill is shared.
-- BFS and DFS from a chosen candidate, with traversal order and previous/next/reset step controls.
+- BFS and DFS from a chosen candidate, with traversal order, previous/next/reset controls, and autoplay.
 - Kuhn augmenting-path maximum-cardinality matching with reassignment steps and a one-candidate/one-job assignment constraint.
 - Responsive dashboard, interactive graph, statistics, and source-attributed CSV importers for ESCO occupations and Pakistan job postings.
 - Markdown report, presentation outline, viva questions, and dependency-free Java test programs.
