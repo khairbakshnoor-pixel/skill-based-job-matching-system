@@ -1,0 +1,712 @@
+const state = {
+  candidates: [],
+  jobs: [],
+  matches: [],
+  graph: { nodes: [], edges: [] },
+  network: null,
+  nodeSet: null,
+  edgeSet: null,
+  algorithm: null,
+  stepIndex: 0
+};
+const staticDemo = window.SKILLBRIDGE_STATIC_DEMO === true;
+const toast = document.querySelector('#toast');
+let toastTimer;
+if (staticDemo) document.querySelector('#demo-mode-notice').hidden = false;
+
+async function request(path, options = {}) {
+  const response = await fetch(path, {
+    headers: { 'Content-Type': 'application/json' },
+    ...options
+  });
+  const payload = await response.json();
+  if (!response.ok) throw new Error(payload.error || `Request failed (${response.status}).`);
+  return payload;
+}
+
+function showToast(message, isError = false) {
+  toast.textContent = message;
+  toast.classList.toggle('error', isError);
+  toast.classList.add('visible');
+  window.clearTimeout(toastTimer);
+  toastTimer = window.setTimeout(() => toast.classList.remove('visible'), 3200);
+}
+
+function makeElement(tag, className, text) {
+  const element = document.createElement(tag);
+  if (className) element.className = className;
+  if (text !== undefined) element.textContent = text;
+  return element;
+}
+
+function renderSkills(container, skills) {
+  const wrapper = makeElement('div', 'skill-tags');
+  for (const skill of skills) wrapper.append(makeElement('span', 'skill-tag', skill));
+  container.append(wrapper);
+}
+
+function renderCandidates() {
+  const container = document.querySelector('#candidate-list');
+  container.replaceChildren();
+  document.querySelector('#candidate-list-count').textContent = state.candidates.length;
+  document.querySelector('#candidate-count').textContent = state.candidates.length;
+  if (!state.candidates.length) {
+    container.append(makeElement('div', 'empty-state', 'No candidates yet. Add a profile to get started.'));
+    return;
+  }
+  for (const candidate of state.candidates) {
+    const card = makeElement('article', 'record-card');
+    const details = makeElement('div');
+    details.append(makeElement('h3', '', candidate.name));
+    details.append(makeElement('div', 'record-meta', `${candidate.education} · ${candidate.experience}`));
+    renderSkills(details, candidate.skills);
+    const remove = makeElement('button', 'delete-button', 'Remove');
+    remove.type = 'button';
+    remove.dataset.entity = 'candidate';
+    remove.dataset.id = candidate.id;
+    remove.setAttribute('aria-label', `Remove candidate ${candidate.name}`);
+    card.append(details, remove);
+    container.append(card);
+  }
+}
+
+function renderJobs() {
+  const container = document.querySelector('#job-list');
+  container.replaceChildren();
+  document.querySelector('#job-list-count').textContent = state.jobs.length;
+  document.querySelector('#job-count').textContent = state.jobs.length;
+  if (!state.jobs.length) {
+    container.append(makeElement('div', 'empty-state', 'No jobs yet. Add an opportunity to compare skills.'));
+    return;
+  }
+  for (const job of state.jobs) {
+    const card = makeElement('article', 'record-card');
+    const details = makeElement('div');
+    details.append(makeElement('h3', '', job.title));
+      details.append(makeElement('div', 'record-meta', `${job.company} · ${job.experienceRequirements} · ${job.source}`));
+    renderSkills(details, job.requiredSkills);
+    const remove = makeElement('button', 'delete-button', 'Remove');
+    remove.type = 'button';
+    remove.dataset.entity = 'job';
+    remove.dataset.id = job.id;
+    remove.setAttribute('aria-label', `Remove job ${job.title}`);
+    card.append(details, remove);
+    container.append(card);
+  }
+}
+
+function fillCandidateSelect(select, placeholder, selectedValue, chooseFirst = false) {
+  select.replaceChildren(new Option(placeholder, ''));
+  for (const candidate of state.candidates) {
+    select.add(new Option(candidate.name, candidate.id));
+  }
+  if (state.candidates.some(candidate => candidate.id === selectedValue)) {
+    select.value = selectedValue;
+  } else if (chooseFirst && state.candidates.length) {
+    select.value = state.candidates[0].id;
+  }
+}
+
+function renderCandidateFilters() {
+  const matchFilter = document.querySelector('#candidate-filter');
+  const algorithmFilter = document.querySelector('#algorithm-candidate');
+  const matchSelected = matchFilter.value;
+  const algorithmSelected = algorithmFilter.value;
+  fillCandidateSelect(matchFilter, 'All candidates', matchSelected);
+  fillCandidateSelect(algorithmFilter, 'Select a candidate', algorithmSelected, true);
+}
+
+function renderMatches() {
+  const body = document.querySelector('#match-table');
+  const graphBody = document.querySelector('#graph-table');
+  const filter = document.querySelector('#candidate-filter').value;
+  const matches = filter ? state.matches.filter(match => match.candidateId === filter) : state.matches;
+  document.querySelector('#match-count').textContent = state.graph.edges.length;
+  body.replaceChildren();
+  graphBody.replaceChildren();
+
+  if (!matches.length) {
+    const row = body.insertRow();
+    const cell = row.insertCell();
+    cell.colSpan = 5;
+    cell.className = 'table-empty';
+    cell.textContent = state.candidates.length && state.jobs.length
+      ? 'No shared skills for this selection yet.'
+      : 'Add candidate and job skills to see recommendations.';
+  }
+  for (const match of matches) {
+    const row = body.insertRow();
+    row.insertCell().textContent = match.candidateName;
+    row.insertCell().textContent = `${match.jobTitle} · ${match.company}`;
+    row.insertCell().append(makeElement('span', 'match-percent', `${match.weight}%`));
+    row.insertCell().className = 'skill-cell';
+    row.cells[3].textContent = match.matchedSkills.join(', ');
+    row.insertCell().className = 'skill-cell';
+    row.cells[4].textContent = match.missingSkills.length ? match.missingSkills.join(', ') : 'None';
+  }
+
+  if (!state.graph.edges.length) {
+    const row = graphBody.insertRow();
+    const cell = row.insertCell();
+    cell.colSpan = 3;
+    cell.className = 'table-empty';
+    cell.textContent = 'No matching edges yet.';
+  }
+  for (const edge of state.graph.edges) {
+    const from = state.graph.nodes.find(node => node.id === edge.from);
+    const to = state.graph.nodes.find(node => node.id === edge.to);
+    const row = graphBody.insertRow();
+    row.insertCell().textContent = from ? from.label : 'Candidate';
+    row.insertCell().textContent = to ? to.label : 'Job';
+    row.insertCell().textContent = edge.label;
+  }
+}
+
+function renderNetwork() {
+  const message = document.querySelector('#network-message');
+  const container = document.querySelector('#network');
+  if (!window.vis || !window.vis.Network || !window.vis.DataSet) {
+    message.textContent = 'Graph renderer could not load. Check the internet connection used for the Vis.js Network CDN.';
+    return;
+  }
+  const candidates = state.graph.nodes.filter(node => node.type === 'candidate');
+  const jobs = state.graph.nodes.filter(node => node.type === 'job');
+  const nodes = [];
+  candidates.forEach((node, index) => {
+    nodes.push({
+      ...node,
+      x: -250,
+      y: (index - (candidates.length - 1) / 2) * 100,
+      fixed: { x: true, y: true },
+      shape: 'dot',
+      size: 23,
+      color: { background: '#397cdb', border: '#225fb7', highlight: { background: '#397cdb', border: '#17498f' } },
+      font: { color: '#ffffff', size: 12, face: 'Arial' },
+      borderWidth: 2
+    });
+  });
+  jobs.forEach((node, index) => {
+    nodes.push({
+      ...node,
+      x: 250,
+      y: (index - (jobs.length - 1) / 2) * 100,
+      fixed: { x: true, y: true },
+      shape: 'box',
+      margin: 11,
+      color: { background: '#8b69d6', border: '#6f4fb5', highlight: { background: '#8b69d6', border: '#513596' } },
+      font: { color: '#ffffff', size: 11, face: 'Arial' },
+      borderWidth: 2
+    });
+  });
+  const edges = state.graph.edges.map(edge => ({
+    ...edge,
+    id: `${edge.from}|${edge.to}`,
+    color: { color: '#b8c6d8', highlight: '#4183df' },
+    width: Math.max(1, Number(edge.weight) / 35),
+    font: { color: '#66778e', size: 10, background: '#ffffff', strokeWidth: 0 }
+  }));
+  state.nodeSet = new vis.DataSet(nodes);
+  state.edgeSet = new vis.DataSet(edges);
+  const data = { nodes: state.nodeSet, edges: state.edgeSet };
+  const options = {
+    physics: { enabled: false },
+    interaction: { hover: true, dragNodes: false, zoomView: true },
+    edges: { smooth: false, selectionWidth: 2 },
+    nodes: { shadow: { enabled: true, color: '#10274718', size: 5, x: 0, y: 2 } }
+  };
+  if (!state.network) {
+    state.network = new vis.Network(container, data, options);
+    state.network.on('selectNode', params => {
+      const selected = state.graph.nodes.find(node => node.id === params.nodes[0]);
+      if (selected && selected.type === 'candidate') {
+        document.querySelector('#algorithm-candidate').value = selected.entityId;
+      }
+    });
+  } else {
+    state.network.setData(data);
+  }
+  state.network.fit({ animation: { duration: 250, easingFunction: 'easeInOutQuad' } });
+  message.textContent = 'Select a candidate node to set it as the traversal start. Pan/zoom is available.';
+  if (state.algorithm) showAlgorithmStep();
+}
+
+function clearAlgorithm() {
+  state.algorithm = null;
+  state.stepIndex = 0;
+  document.querySelector('#algorithm-step').replaceChildren(
+    makeElement('strong', '', 'Ready to explore'),
+    makeElement('span', '', 'Select a candidate and choose an algorithm to see its steps.')
+  );
+  document.querySelector('#algorithm-summary').textContent = '';
+  document.querySelector('#step-count').textContent = 'No algorithm run yet';
+  document.querySelector('#previous-step').disabled = true;
+  document.querySelector('#next-step').disabled = true;
+  document.querySelector('#reset-steps').disabled = true;
+  renderAssignmentTable(null);
+  highlightNetwork(null);
+}
+
+function currentAlgorithmStep() {
+  return state.algorithm && state.algorithm.result.steps[state.stepIndex];
+}
+
+function showAlgorithmStep() {
+  if (!state.algorithm) return;
+  const { type, result } = state.algorithm;
+  const step = currentAlgorithmStep();
+  const stepCount = result.steps.length;
+  const stepBox = document.querySelector('#algorithm-step');
+  const stepNumber = step ? step.stepNumber : 0;
+  stepBox.replaceChildren();
+  stepBox.append(makeElement('strong', '', step
+    ? `${type} · Step ${stepNumber} of ${stepCount}`
+    : `${type} · No steps`));
+  stepBox.append(makeElement('span', '', step ? step.description : 'There are no graph operations to display.'));
+  if (step) {
+    const currentId = step.currentNode ? step.currentNode.id
+      : step.currentCandidateId ? `candidate:${step.currentCandidateId}` : null;
+    const current = state.graph.nodes.find(node => node.id === currentId);
+    if (current) stepBox.append(makeElement('span', 'step-detail', `Current node: ${current.label}`));
+    if (step.selectedEdge) {
+      const from = state.graph.nodes.find(node => node.id === step.selectedEdge.from);
+      const to = state.graph.nodes.find(node => node.id === step.selectedEdge.to);
+      if (from && to) stepBox.append(makeElement('span', 'step-detail', `Selected edge: ${from.label} — ${to.label}`));
+    }
+  }
+
+  if (type === 'BFS' || type === 'DFS') {
+    const visited = step ? step.visitedNodes : result.visitedNodes;
+    const visitedLabels = visited.map(id => {
+      const node = state.graph.nodes.find(item => item.id === id);
+      return node ? node.label : id;
+    });
+    const queueLabels = step && step.queue ? step.queue.map(id => {
+      const node = state.graph.nodes.find(item => item.id === id);
+      return node ? node.label : id;
+    }) : [];
+    document.querySelector('#algorithm-summary').textContent =
+      `Traversal order: ${result.traversalOrder.map(id => {
+        const node = state.graph.nodes.find(item => item.id === id);
+        return node ? node.label : id;
+      }).join(' → ')} · Visited so far: ${visitedLabels.join(', ') || 'none'}`
+      + (type === 'BFS' ? ` · Queue: ${queueLabels.join(', ') || 'empty'}` : '');
+    renderAssignmentTable(null);
+  } else {
+    const matches = step ? step.matching : result.assignments;
+    document.querySelector('#algorithm-summary').textContent =
+      `Maximum cardinality: ${result.maximumAssignments} assignment(s) · Showing ${matches.length} assignment(s) at this step.`;
+    renderAssignmentTable(result);
+  }
+  document.querySelector('#step-count').textContent = step
+    ? `Step ${stepNumber} / ${stepCount}`
+    : 'No steps to display';
+  document.querySelector('#previous-step').disabled = !step || state.stepIndex === 0;
+  document.querySelector('#next-step').disabled = !step || state.stepIndex >= stepCount - 1;
+  document.querySelector('#reset-steps').disabled = !step || state.stepIndex === 0;
+  highlightNetwork(step);
+}
+
+function renderAssignmentTable(result) {
+  const body = document.querySelector('#assignment-table');
+  body.replaceChildren();
+  if (!result) {
+    const row = body.insertRow();
+    const cell = row.insertCell();
+    cell.colSpan = 4;
+    cell.className = 'table-empty';
+    cell.textContent = 'Run maximum matching to calculate assignments.';
+    return;
+  }
+  const step = currentAlgorithmStep();
+  const assignments = step ? step.matching : result.assignments;
+  if (!assignments.length) {
+    const row = body.insertRow();
+    const cell = row.insertCell();
+    cell.colSpan = 4;
+    cell.className = 'table-empty';
+    cell.textContent = 'No assignments are available at this step.';
+    return;
+  }
+  for (const assignment of assignments) {
+    const row = body.insertRow();
+    row.className = 'assignment-row';
+    row.insertCell().textContent = assignment.candidateName;
+    row.insertCell().textContent = `${assignment.jobTitle} · ${assignment.company}`;
+    row.insertCell().textContent = `${assignment.weight}%`;
+    row.insertCell().textContent = assignment.matchedSkills.join(', ');
+  }
+}
+
+function highlightNetwork(step) {
+  if (!state.nodeSet || !state.edgeSet) return;
+  const visited = new Set(step && step.visitedNodes ? step.visitedNodes : []);
+  const currentNode = step && step.currentNode ? step.currentNode.id
+    : step && step.currentCandidateId ? `candidate:${step.currentCandidateId}` : null;
+  const matching = step && step.matching
+    ? step.matching
+    : step && step.assignments ? step.assignments : [];
+  const matchedEdges = new Set(matching.map(item => `candidate:${item.candidateId}|job:${item.jobId}`));
+  const selected = step && step.selectedEdge;
+  const selectedEdgeId = selected ? `${selected.from}|${selected.to}` : null;
+  for (const node of state.graph.nodes) {
+    const isCurrent = node.id === currentNode;
+    const isVisited = visited.has(node.id);
+    let background = node.type === 'candidate' ? '#397cdb' : '#8b69d6';
+    let border = node.type === 'candidate' ? '#225fb7' : '#6f4fb5';
+    if (isVisited) {
+      background = '#32a879';
+      border = '#21865e';
+    }
+    if (isCurrent) {
+      background = '#efb348';
+      border = '#cc8c19';
+    }
+    state.nodeSet.update({
+      id: node.id,
+      color: { background, border, highlight: { background, border } },
+      borderWidth: isCurrent ? 4 : 2
+    });
+  }
+  for (const edge of state.graph.edges) {
+    const id = `${edge.from}|${edge.to}`;
+    const isSelected = id === selectedEdgeId;
+    const isMatched = matchedEdges.has(id);
+    state.edgeSet.update({
+      id,
+      color: { color: isSelected ? '#e2a020' : isMatched ? '#29a375' : '#b8c6d8' },
+      width: isSelected ? 4 : isMatched ? 3 : Math.max(1, Number(edge.weight) / 35)
+    });
+  }
+}
+
+async function runTraversal(kind) {
+  const candidateId = document.querySelector('#algorithm-candidate').value;
+  if (!candidateId) {
+    showToast('Add or select a candidate to start the traversal.', true);
+    return;
+  }
+  try {
+    const result = staticDemo
+      ? await request('/api/algorithm', {
+        method: 'POST',
+        body: JSON.stringify({
+          algorithm: kind.toLowerCase(),
+          candidateId,
+          candidates: state.candidates,
+          jobs: state.jobs
+        })
+      })
+      : await request(`/api/algorithms/${kind.toLowerCase()}?candidateId=${encodeURIComponent(candidateId)}`);
+    state.algorithm = { type: kind, result };
+    state.stepIndex = 0;
+    showAlgorithmStep();
+    showToast(`${kind} traversal is ready. Use Next to step through it.`);
+  } catch (error) {
+    showToast(error.message, true);
+  }
+}
+
+async function runMatching() {
+  try {
+    const result = staticDemo
+      ? await request('/api/algorithm', {
+        method: 'POST',
+        body: JSON.stringify({
+          algorithm: 'matching',
+          candidates: state.candidates,
+          jobs: state.jobs
+        })
+      })
+      : await request('/api/matching');
+    state.algorithm = { type: 'Kuhn maximum matching', result };
+    state.stepIndex = 0;
+    showAlgorithmStep();
+    showToast(`Matching calculated: ${result.maximumAssignments} assignment(s).`);
+  } catch (error) {
+    showToast(error.message, true);
+  }
+}
+
+async function refresh() {
+  let candidates;
+  let jobs;
+  let matches;
+  let graph;
+  let stats;
+  if (staticDemo) {
+    candidates = readLocalRecords('skillbridge-candidates');
+    jobs = readLocalRecords('skillbridge-jobs');
+    const derived = await request('/api/graph', {
+      method: 'POST',
+      body: JSON.stringify({ candidates, jobs })
+    });
+    matches = derived.matches;
+    graph = derived.graph;
+    stats = derived.stats;
+  } else {
+    [candidates, jobs, matches, graph, stats] = await Promise.all([
+      request('/api/candidates'),
+      request('/api/jobs'),
+      request('/api/matches'),
+      request('/api/graph'),
+      request('/api/stats')
+    ]);
+  }
+  state.candidates = candidates;
+  state.jobs = jobs;
+  state.matches = matches;
+  state.graph = graph;
+  document.querySelector('#candidate-count').textContent = stats.totalCandidates;
+  document.querySelector('#job-count').textContent = stats.totalJobs;
+  document.querySelector('#match-count').textContent = stats.totalMatchingConnections;
+  document.querySelector('#assignment-count').textContent = stats.totalSuccessfulAssignments;
+  renderCandidates();
+  renderJobs();
+  renderCandidateFilters();
+  renderMatches();
+  renderNetwork();
+}
+
+function readSkills(value) {
+  return value.split(',').map(skill => skill.trim()).filter(Boolean);
+}
+
+function readLocalRecords(key) {
+  const saved = localStorage.getItem(key);
+  if (saved === null) return [];
+  const records = JSON.parse(saved);
+  if (!Array.isArray(records)) throw new Error(`Saved browser data for ${key} is invalid.`);
+  return records;
+}
+
+function writeLocalRecords(key, records) {
+  localStorage.setItem(key, JSON.stringify(records));
+}
+
+function createLocalId() {
+  if (!crypto.randomUUID) throw new Error('This browser does not support secure record IDs.');
+  return crypto.randomUUID();
+}
+
+function parseCsv(text) {
+  const rows = [];
+  let row = [];
+  let field = '';
+  let quoted = false;
+  const content = text.replace(/^\uFEFF/, '');
+  for (let index = 0; index < content.length; index++) {
+    const character = content[index];
+    if (quoted) {
+      if (character === '"' && content[index + 1] === '"') {
+        field += '"';
+        index++;
+      } else if (character === '"') {
+        quoted = false;
+      } else {
+        field += character;
+      }
+    } else if (character === '"' && field.length === 0) {
+      quoted = true;
+    } else if (character === ',') {
+      row.push(field);
+      field = '';
+    } else if (character === '\n' || character === '\r') {
+      row.push(field);
+      if (row.some(value => value.trim())) rows.push(row);
+      row = [];
+      field = '';
+      if (character === '\r' && content[index + 1] === '\n') index++;
+    } else {
+      field += character;
+    }
+  }
+  if (quoted) throw new Error('The CSV has an unfinished quoted field.');
+  row.push(field);
+  if (row.some(value => value.trim())) rows.push(row);
+  return rows;
+}
+
+function convertEscoCsv(text) {
+  const rows = parseCsv(text);
+  if (rows.length < 2) throw new Error('The CSV must include a header and at least one occupation.');
+  const headers = rows[0].map(value => value.trim().toLowerCase());
+  const occupationColumn = headers.indexOf('occupation');
+  const skillsColumn = headers.indexOf('skills');
+  if (occupationColumn < 0 || skillsColumn < 0) {
+    throw new Error('CSV headers must include occupation and skills.');
+  }
+  const occupations = rows.slice(1).map((row, index) => {
+    const occupation = (row[occupationColumn] || '').trim();
+    const skills = (row[skillsColumn] || '').split('|').map(skill => skill.trim()).filter(Boolean);
+    if (!occupation || skills.length === 0) {
+      throw new Error(`CSV row ${index + 2} needs an occupation name and at least one skill.`);
+    }
+    return { occupation, skills };
+  });
+  if (occupations.length > 250) throw new Error('Import a maximum of 250 occupation rows at a time.');
+  return occupations;
+}
+
+document.querySelector('#dataset-form').addEventListener('submit', async event => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const fields = new FormData(form);
+  const file = fields.get('datasetFile');
+  try {
+    if (!file || file.size === 0) throw new Error('Choose a prepared CSV file.');
+    if (file.size > 2_000_000) throw new Error('The CSV file must be smaller than 2 MB.');
+    const occupations = convertEscoCsv(await file.text());
+    let importedCount;
+    if (staticDemo) {
+      const release = String(fields.get('release')).trim();
+      const sourceUrl = new URL(String(fields.get('sourceUrl')));
+      if (sourceUrl.protocol !== 'https:') throw new Error('Use the official HTTPS ESCO download URL.');
+      const importedJobs = occupations.map(occupation => ({
+        id: createLocalId(),
+        company: 'ESCO',
+        title: occupation.occupation,
+        requiredSkills: occupation.skills,
+        experienceRequirements: 'Not specified by ESCO',
+        source: `ESCO ${release} · European Commission · ${sourceUrl.href}`
+      }));
+      const existingTitles = new Set(state.jobs
+        .filter(job => job.company.toLocaleLowerCase() === 'esco')
+        .map(job => job.title.toLocaleLowerCase()));
+      for (const importedJob of importedJobs) {
+        const key = importedJob.title.toLocaleLowerCase();
+        if (existingTitles.has(key)) throw new Error(`ESCO occupation already exists: ${importedJob.title}`);
+        existingTitles.add(key);
+      }
+      writeLocalRecords('skillbridge-jobs', [...state.jobs, ...importedJobs]);
+      importedCount = importedJobs.length;
+    } else {
+      const result = await request('/api/dataset/esco/import', {
+        method: 'POST',
+        body: JSON.stringify({
+          release: fields.get('release'),
+          sourceUrl: fields.get('sourceUrl'),
+          occupations
+        })
+      });
+      importedCount = result.importedCount;
+    }
+    form.reset();
+    clearAlgorithm();
+    await refresh();
+    showToast(`Imported ${importedCount} ESCO occupation(s).`);
+  } catch (error) {
+    showToast(error.message, true);
+  }
+});
+
+document.querySelector('#candidate-form').addEventListener('submit', async event => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const fields = new FormData(form);
+  try {
+    const candidate = {
+    id: staticDemo ? createLocalId() : undefined,
+      name: String(fields.get('name')).trim(),
+      education: String(fields.get('education')).trim(),
+      experience: String(fields.get('experience')).trim(),
+      skills: readSkills(String(fields.get('skills')))
+    };
+    if (staticDemo) {
+      if (!candidate.skills.length) throw new Error('Enter at least one candidate skill.');
+      if (state.candidates.length >= 100) throw new Error('The public demo supports up to 100 candidates.');
+      if (state.candidates.some(item =>
+        item.name.toLocaleLowerCase() === candidate.name.toLocaleLowerCase())) {
+        throw new Error('A candidate with that name already exists in this browser.');
+      }
+      writeLocalRecords('skillbridge-candidates', [...state.candidates, candidate]);
+    } else {
+      await request('/api/candidates', { method: 'POST', body: JSON.stringify(candidate) });
+    }
+    form.reset();
+    clearAlgorithm();
+    await refresh();
+    showToast('Candidate added.');
+  } catch (error) {
+    showToast(error.message, true);
+  }
+});
+
+document.querySelector('#job-form').addEventListener('submit', async event => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const fields = new FormData(form);
+  try {
+    const job = {
+      id: staticDemo ? createLocalId() : undefined,
+      company: String(fields.get('company')).trim(),
+      title: String(fields.get('title')).trim(),
+      requiredSkills: readSkills(String(fields.get('requiredSkills'))),
+      experienceRequirements: String(fields.get('experienceRequirements')).trim(),
+      source: 'User-entered'
+    };
+    if (staticDemo) {
+      if (!job.requiredSkills.length) throw new Error('Enter at least one required job skill.');
+      if (state.jobs.length >= 100) throw new Error('The public demo supports up to 100 jobs.');
+      const duplicate = state.jobs.some(item =>
+        item.company.toLocaleLowerCase() === job.company.toLocaleLowerCase()
+          && item.title.toLocaleLowerCase() === job.title.toLocaleLowerCase());
+      if (duplicate) throw new Error('That job title already exists for this company in this browser.');
+      writeLocalRecords('skillbridge-jobs', [...state.jobs, job]);
+    } else {
+      await request('/api/jobs', { method: 'POST', body: JSON.stringify(job) });
+    }
+    form.reset();
+    clearAlgorithm();
+    await refresh();
+    showToast('Job added.');
+  } catch (error) {
+    showToast(error.message, true);
+  }
+});
+
+document.addEventListener('click', async event => {
+  const button = event.target.closest('.delete-button');
+  if (!button) return;
+  if (!window.confirm(`Remove this ${button.dataset.entity}?`)) return;
+  const label = button.dataset.entity === 'candidate' ? 'candidate' : 'job';
+  try {
+    if (staticDemo) {
+      const key = button.dataset.entity === 'candidate' ? 'skillbridge-candidates' : 'skillbridge-jobs';
+      writeLocalRecords(key, readLocalRecords(key).filter(item => item.id !== button.dataset.id));
+    } else {
+      await request(`/api/${button.dataset.entity}s/${encodeURIComponent(button.dataset.id)}`, { method: 'DELETE' });
+    }
+    clearAlgorithm();
+    await refresh();
+    showToast(`${label[0].toUpperCase()}${label.slice(1)} removed.`);
+  } catch (error) {
+    showToast(error.message, true);
+  }
+});
+
+document.querySelector('#candidate-filter').addEventListener('change', renderMatches);
+document.querySelector('#run-bfs').addEventListener('click', () => runTraversal('BFS'));
+document.querySelector('#run-dfs').addEventListener('click', () => runTraversal('DFS'));
+document.querySelector('#run-matching').addEventListener('click', runMatching);
+document.querySelector('#previous-step').addEventListener('click', () => {
+  if (state.algorithm && state.stepIndex > 0) {
+    state.stepIndex--;
+    showAlgorithmStep();
+  }
+});
+document.querySelector('#next-step').addEventListener('click', () => {
+  if (state.algorithm && state.stepIndex < state.algorithm.result.steps.length - 1) {
+    state.stepIndex++;
+    showAlgorithmStep();
+  }
+});
+document.querySelector('#reset-steps').addEventListener('click', () => {
+  if (state.algorithm) {
+    state.stepIndex = 0;
+    showAlgorithmStep();
+  }
+});
+
+refresh().catch(error => {
+  showToast(`Could not connect to the local server: ${error.message}`, true);
+});

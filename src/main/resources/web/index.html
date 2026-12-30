@@ -1,0 +1,181 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#102747">
+  <title>SkillBridge | Job Matching</title>
+  <link rel="stylesheet" href="/styles.css">
+  <script src="https://unpkg.com/vis-network@9.1.9/standalone/umd/vis-network.min.js"></script>
+  <script src="/app.js" defer></script>
+</head>
+<body>
+  <div class="app-shell">
+    <aside class="sidebar">
+      <a class="brand" href="/">
+        <span class="brand-mark">S</span>
+        <span><strong>SkillBridge</strong><small>JOB MATCHING SYSTEM</small></span>
+      </a>
+      <div class="nav-label">WORKSPACE</div>
+      <nav aria-label="Main navigation">
+        <a class="nav-link active" href="#overview"><span>▦</span> Overview</a>
+        <a class="nav-link" href="#candidates"><span>◉</span> Candidates</a>
+        <a class="nav-link" href="#jobs"><span>▤</span> Available jobs</a>
+        <a class="nav-link" href="#dataset"><span>⇧</span> ESCO data</a>
+        <a class="nav-link" href="#matches"><span>⌘</span> Skill matches</a>
+        <a class="nav-link" href="#algorithms"><span>↻</span> Algorithms</a>
+        <a class="nav-link" href="#graph-data"><span>◇</span> Graph view</a>
+      </nav>
+      <div class="sidebar-note">
+        <span class="status-dot"></span>
+        <div><strong>Local workspace</strong><small>Your data stays on this computer.</small></div>
+      </div>
+    </aside>
+
+    <main class="main-content">
+      <header class="topbar">
+        <div class="breadcrumb">Workspace <span>/</span> Overview</div>
+        <div class="topbar-right"><span class="status-pill"><span class="status-dot"></span> System ready</span></div>
+      </header>
+      <div id="demo-mode-notice" class="demo-mode-notice" hidden>
+        Public demo: records stay in this browser only. Do not enter real personal data. Graph and algorithm requests send the entered demo data to Vercel for calculation; this project does not save it on the server.
+      </div>
+
+      <section class="page-section" id="overview">
+        <div class="page-heading">
+          <div>
+            <p class="eyebrow">SKILL-BASED RECOMMENDATIONS</p>
+            <h1>Good morning, <span class="heading-accent">let’s find a match.</span></h1>
+            <p class="muted">Manage candidate profiles and job opportunities, then compare their skills.</p>
+          </div>
+          <a class="button button-primary" href="#candidates">＋ Add a candidate</a>
+        </div>
+
+        <div class="stats-grid">
+          <article class="stat-card"><div class="stat-top"><span>Total candidates</span><span class="stat-icon blue">◉</span></div><strong id="candidate-count">0</strong><small>Profiles in your workspace</small></article>
+          <article class="stat-card"><div class="stat-top"><span>Available jobs</span><span class="stat-icon violet">▤</span></div><strong id="job-count">0</strong><small>Opportunities to explore</small></article>
+          <article class="stat-card"><div class="stat-top"><span>Matching connections</span><span class="stat-icon green">⌘</span></div><strong id="match-count">0</strong><small>Edges with shared skills</small></article>
+          <article class="stat-card"><div class="stat-top"><span>Successful assignments</span><span class="stat-icon amber">✓</span></div><strong id="assignment-count">0</strong><small>Maximum-cardinality matching</small></article>
+        </div>
+      </section>
+
+      <section class="content-grid page-section" id="candidates">
+        <article class="panel form-panel">
+          <div class="panel-heading"><div><p class="eyebrow">TALENT POOL</p><h2>Add a candidate</h2></div><span class="panel-icon">◉</span></div>
+          <p class="panel-description">Create a profile with the skills you want to match.</p>
+          <form id="candidate-form">
+            <label>Candidate name<input name="name" type="text" maxlength="100" placeholder="e.g. Alex Morgan" required></label>
+            <div class="form-row">
+              <label>Education<input name="education" type="text" maxlength="120" placeholder="e.g. BSc Computer Science" required></label>
+              <label>Experience<input name="experience" type="text" maxlength="80" placeholder="e.g. 1 year" required></label>
+            </div>
+            <label>Skills <span class="label-hint">Separate each skill with a comma</span><input name="skills" type="text" maxlength="400" placeholder="Java, SQL, communication" required></label>
+            <button class="button button-primary button-full" type="submit">Add candidate <span>→</span></button>
+          </form>
+        </article>
+        <article class="panel list-panel">
+          <div class="panel-heading"><div><p class="eyebrow">PEOPLE</p><h2>Candidate profiles</h2></div><span class="count-badge" id="candidate-list-count">0</span></div>
+          <div class="record-list" id="candidate-list"><div class="empty-state">No candidates yet. Add a profile to get started.</div></div>
+        </article>
+      </section>
+
+      <section class="content-grid page-section" id="jobs">
+        <article class="panel form-panel">
+          <div class="panel-heading"><div><p class="eyebrow">OPPORTUNITIES</p><h2>Add an available job</h2></div><span class="panel-icon violet-icon">▤</span></div>
+          <p class="panel-description">Define the required skills used to build matching connections.</p>
+          <form id="job-form">
+            <div class="form-row">
+              <label>Company name<input name="company" type="text" maxlength="100" placeholder="e.g. Northstar Labs" required></label>
+              <label>Job title<input name="title" type="text" maxlength="100" placeholder="e.g. Junior Developer" required></label>
+            </div>
+            <label>Required skills <span class="label-hint">Separate each skill with a comma</span><input name="requiredSkills" type="text" maxlength="400" placeholder="Java, SQL, Git" required></label>
+            <label>Experience requirements<input name="experienceRequirements" type="text" maxlength="100" placeholder="e.g. Entry level" required></label>
+            <button class="button button-primary button-full" type="submit">Add job <span>→</span></button>
+          </form>
+        </article>
+        <article class="panel list-panel">
+          <div class="panel-heading"><div><p class="eyebrow">OPEN ROLES</p><h2>Available jobs</h2></div><span class="count-badge" id="job-list-count">0</span></div>
+          <div class="record-list" id="job-list"><div class="empty-state">No jobs yet. Add an opportunity to compare skills.</div></div>
+        </article>
+      </section>
+
+      <section class="panel page-section" id="dataset">
+        <div class="panel-heading"><div><p class="eyebrow">PUBLIC OCCUPATION DATA</p><h2>Import an ESCO occupation subset</h2><p class="panel-description">Use the official European Commission ESCO download and import a small, documented subset.</p></div><span class="panel-icon violet-icon">⇧</span></div>
+        <div class="dataset-instructions">
+          <p>Prepare a UTF-8 CSV with headers <code>occupation,skills</code>. Put one occupation per row and separate its required skills with <code>|</code>. Choose the release/version and paste the official download URL. Import at most 250 rows at a time.</p>
+          <p><a href="https://esco.ec.europa.eu/" target="_blank" rel="noopener noreferrer">Official ESCO classification ↗</a> · Imported rows are labeled as ESCO source records; do not use this form for manually invented examples.</p>
+        </div>
+        <form id="dataset-form" class="dataset-form">
+          <div class="form-row">
+            <label>ESCO release / version<input name="release" type="text" maxlength="80" placeholder="e.g. ESCO release version" required></label>
+            <label>Official source URL<input name="sourceUrl" type="url" placeholder="https://esco.ec.europa.eu/..." required></label>
+          </div>
+          <label>Prepared CSV file<input name="datasetFile" type="file" accept=".csv,text/csv" required></label>
+          <button class="button button-outline" type="submit">Import verified ESCO subset <span>→</span></button>
+        </form>
+        <p class="graph-note">Source attribution, release, and URL are stored on each imported job. Manually entered examples remain labeled “User-entered”; the sample records in the README are not public dataset records.</p>
+      </section>
+
+      <section class="panel page-section" id="matches">
+        <div class="panel-heading match-heading">
+          <div><p class="eyebrow">RECOMMENDATIONS</p><h2>Skill matches</h2><p class="panel-description">A connection is created only when at least one required skill matches.</p></div>
+          <label class="filter-label">Candidate<select id="candidate-filter"><option value="">All candidates</option></select></label>
+        </div>
+        <div class="table-wrap">
+          <table><thead><tr><th>Candidate</th><th>Recommended role</th><th>Match</th><th>Matched skills</th><th>Skills to develop</th></tr></thead>
+            <tbody id="match-table"><tr><td class="table-empty" colspan="5">Add candidate and job skills to see recommendations.</td></tr></tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="panel page-section" id="algorithms">
+        <div class="panel-heading">
+          <div><p class="eyebrow">GRAPH ALGORITHMS</p><h2>Explore the candidate-job graph</h2><p class="panel-description">Run BFS or DFS from a candidate, or find a maximum-cardinality assignment with Kuhn’s algorithm.</p></div>
+        </div>
+        <div class="algorithm-toolbar">
+          <label class="filter-label">Starting candidate<select id="algorithm-candidate"><option value="">Select a candidate</option></select></label>
+          <div class="algorithm-buttons">
+            <button class="button button-outline" id="run-bfs" type="button">Run BFS</button>
+            <button class="button button-outline" id="run-dfs" type="button">Run DFS</button>
+            <button class="button button-primary" id="run-matching" type="button">Run maximum matching</button>
+          </div>
+        </div>
+        <div class="step-controls">
+          <div class="step-count" id="step-count">No algorithm run yet</div>
+          <div class="step-buttons">
+            <button class="button button-small" id="previous-step" type="button" disabled>← Previous</button>
+            <button class="button button-small" id="next-step" type="button" disabled>Next →</button>
+            <button class="button button-small button-quiet" id="reset-steps" type="button" disabled>Reset</button>
+          </div>
+        </div>
+        <div class="algorithm-step" id="algorithm-step" aria-live="polite">
+          <strong>Ready to explore</strong><span>Select a candidate and choose an algorithm to see its steps.</span>
+        </div>
+        <div class="algorithm-summary" id="algorithm-summary"></div>
+        <div class="table-wrap">
+          <table><thead><tr><th>Candidate</th><th>Assigned job</th><th>Match percentage</th><th>Shared skills</th></tr></thead>
+            <tbody id="assignment-table"><tr><td class="table-empty" colspan="4">Run maximum matching to calculate assignments.</td></tr></tbody>
+          </table>
+        </div>
+        <p class="graph-note"><strong>Important:</strong> Kuhn’s algorithm maximizes the number of assignments, not the sum of match percentages. Percentages describe eligible edges; they do not make this a maximum-weight matching algorithm.</p>
+      </section>
+
+      <section class="panel page-section" id="graph-data">
+        <div class="panel-heading"><div><p class="eyebrow">INTERACTIVE BIPARTITE GRAPH</p><h2>Candidate and job network</h2><p class="panel-description">Candidates are placed on the left; jobs are on the right. Edge labels show the matching percentage.</p></div></div>
+        <div class="graph-explainer"><span class="legend-dot candidate-dot"></span> Candidate <span class="legend-dot job-dot"></span> Job <span class="legend-dot visited-dot"></span> Visited <span class="legend-dot current-dot"></span> Current <span class="legend-line matching-line"></span> Matched edge</div>
+        <div id="network" class="network" role="img" aria-label="Interactive graph connecting candidates to jobs"></div>
+        <p id="network-message" class="network-message">Graph visualization is loading…</p>
+        <div class="table-wrap">
+          <table><thead><tr><th>Candidate vertex</th><th>Job vertex</th><th>Edge weight</th></tr></thead>
+            <tbody id="graph-table"><tr><td class="table-empty" colspan="3">No matching edges yet.</td></tr></tbody>
+          </table>
+        </div>
+        <p class="graph-note">This project graph is undirected: a candidate-job connection represents the same relationship in either direction. A connection’s weight indicates its matching percentage.</p>
+      </section>
+
+      <div id="toast" class="toast" role="status" aria-live="polite"></div>
+      <footer>SkillBridge <span>•</span> Discrete Mathematics project <span>•</span> Phase 1 foundation</footer>
+    </main>
+  </div>
+</body>
+</html>

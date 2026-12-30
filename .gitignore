@@ -1,0 +1,5 @@
+out/
+data/app-data.json
+node_modules/
+dist/
+.vercel/
