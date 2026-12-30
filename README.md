@@ -51,10 +51,6 @@ JobMatchingSystem/
 │   ├── PRESENTATION.md
 │   └── VIVA_QUESTIONS.md
 ├── data/                                   # Local JSON storage created at runtime
-├── docs/
-│   ├── PROJECT_REPORT.md
-│   ├── PRESENTATION.md
-│   └── VIVA_QUESTIONS.md
 ├── out/                                    # Compiled .class files
 ├── .gitignore
 └── README.md
