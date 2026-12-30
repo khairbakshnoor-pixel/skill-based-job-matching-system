@@ -74,17 +74,19 @@ Explain `V` as vertices and `E` as eligible edges.
 ## Slide 10 — Live demonstration
 
 1. Start the server using the README PowerShell commands.
-2. Add candidates Sam and Riya, then add Junior Developer and Data Assistant.
-3. Compare match percentages and missing skills.
-4. Select a candidate and step through BFS, then DFS.
-5. Run Kuhn matching and show the reassignment event.
-6. Add a candidate with no shared skills; verify no graph edge appears.
+2. With an empty dataset, add Asha (BSc Computing, 1 year, Java and SQL), Ben (BSc Computing, entry level, Java), and Chen (BS Mathematics, entry level, Go), in that order.
+3. Add Northstar Labs — Developer (Java) first, then Cedar Analytics — Data Assistant (SQL). Show that Chen has no edge.
+4. Select Asha and step through BFS, then DFS; point out the queue/current node, visited nodes, selected edge, and traversal order.
+5. Run Kuhn matching. Asha first takes Developer; Ben then triggers reassignment of Asha to Data Assistant, leaving Developer for Ben. Chen remains unmatched.
+6. Confirm there are two assignments for two distinct jobs, then add another candidate with no shared skill and verify no edge appears.
 7. Optionally import a verified ESCO subset and point out its source label.
 
 For the Vercel public demo, explain that each browser stores its own synthetic records and sends them to stateless calculation functions; do not enter real candidate data.
 
 ## Slide 11 — Testing and limitations
 
+- Tie the evidence back to the rubric: problem/dataset (2), graph representation (2), three algorithms (6), correctness/visualization (3), manual explanation (4), viva/live demo (2), and report (1).
+- Be transparent: genuine ESCO rows are not bundled, Java test execution is pending, and real screenshots must be captured from the running app.
 - Show the provided algorithm and data-manager test commands/results after execution.
 - Mention exact text skill matching, local JSON storage, and no experience filtering.
 - Distinguish maximum cardinality from maximum weight.
@@ -93,3 +95,10 @@ For the Vercel public demo, explain that each browser stores its own synthetic r
 ## Slide 12 — Conclusion and questions
 
 The project connects discrete graph concepts to a clear job-recommendation use case. It shows how traversal and augmenting paths find relationships and non-conflicting assignments.
+
+## Presenter checklist before submission
+
+1. Import a small, verified ESCO subset and keep its version, language, download URL, and attribution/license notice with the report. Do not call the README manual examples ESCO records.
+2. Run both Java test programs and record the actual output.
+3. Capture genuine screenshots of the dashboard, recommendations, a traversal step, and matching reassignment.
+4. Rehearse the manual examples and explain the current node, visited set, selected edge, queue/recursion, and final assignment at each step.

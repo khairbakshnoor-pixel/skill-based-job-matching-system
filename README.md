@@ -156,7 +156,7 @@ Replace `<Sam-ID>` with Sam's actual `id` from `GET /api/candidates` (without an
 
 The application supports a user-prepared, manageable subset from the official [European Skills, Competences, Qualifications and Occupations (ESCO) classification](https://esco.ec.europa.eu/), maintained by the European Commission. This repository does **not** contain a bundled public ESCO sample. All demo records above are manual examples.
 
-1. Visit ESCO’s official site and use its **Download** area to select a release and language. Download the occupations and related skills/occupation-skill relation files for that release.
+1. Visit the [official ESCO Download area](https://esco.ec.europa.eu/en/use-esco/download) and select a release, classification content, language, and file type. Follow the download flow to obtain the occupations and related skills/occupation-skill relation files for that release; it may require accepting the privacy statement and requesting a download link.
 2. Select a small subset and map its occupation preferred labels and related skill labels into a UTF-8 CSV with these exact headers:
 
    ```csv

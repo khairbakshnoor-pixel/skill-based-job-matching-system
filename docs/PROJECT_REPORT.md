@@ -18,15 +18,29 @@ Job seekers and employers often need to compare many candidate skills against ma
 - Keep imported public occupation data distinguishable from user-entered examples.
 - Provide reproducible build/test instructions and presentation material.
 
+## 20-mark rubric alignment
+
+This table maps the project to the assessment rubric. It is an evidence checklist, not a predicted grade; the instructor awards marks based on the submitted work and live explanation.
+
+| Assessment criterion | Marks | Project evidence and presentation plan | Current evidence status |
+|---|---:|---|---|
+| Real-world problem and dataset understanding | 2 | Sections 2, 4, and 5 explain the job-matching use case and ESCO source; the dashboard has an attributed ESCO-subset importer. | Import workflow is implemented, but genuine ESCO rows are not bundled. Import a verified subset and record its release/language before presenting it as dataset evidence. |
+| Graph or tree representation | 2 | Sections 6–8 define candidate/job vertices, eligible edges, weights, and why the graph is bipartite, weighted, and undirected. | Explained and represented in the interactive graph. |
+| Implementation of three algorithms | 6 | Sections 9–11 describe Java BFS, DFS, and Kuhn augmenting-path matching, with pseudocode and complexity. | Algorithms are implemented manually; execution of the Java test programs is still pending in this environment. |
+| Correctness and step-by-step visualization | 3 | The dashboard exposes traversal/matching traces, visited/current nodes, selected edges, and previous/next/reset controls. Section 14 lists focused correctness scenarios. | Controls and traces are implemented. Capture actual application screenshots and run the Java tests before submission. |
+| Algorithm explanation and manual working | 4 | Sections 9–11 and presentation slides 6–8 work through deterministic BFS, DFS, and Kuhn examples. | Manual examples are included; explain that neighbor order can change traversal order and Kuhn optimizes cardinality, not weights. |
+| Viva and demonstration understanding | 2 | The presentation gives a live-demo sequence; `VIVA_QUESTIONS.md` provides concise answers. | Rehearse the same inputs and explain each observed step rather than only showing final output. |
+| Report and documentation | 1 | This report, README setup/test instructions, presentation outline, and viva guide. | Written materials are present; replace pending test/screenshot notes with genuine results before final submission. |
+
 ## 4. Real-world application
 
 The model can demonstrate how a career center, training program, or employment service might shortlist opportunities by skill overlap. A candidate with some required skills receives a recommendation that exposes both matched and missing skills. At group level, maximum matching illustrates how to avoid assigning one opening to multiple candidates. Real recruitment systems would also need consent, privacy safeguards, fair hiring review, richer skill equivalence, experience rules, and human oversight.
 
 ## 5. Dataset source and description
 
-The planned public vocabulary is the European Commission's **European Skills, Competences, Qualifications and Occupations (ESCO)** classification: <https://esco.ec.europa.eu/>. ESCO provides occupation and skill concepts and links between them. The application accepts a manageable subset transformed into an `occupation,skills` CSV; import records retain the release and official source URL.
+The planned public vocabulary is the European Commission's **European Skills, Competences, Qualifications and Occupations (ESCO)** classification: <https://esco.ec.europa.eu/>. ESCO provides occupation and skill concepts and links between them. The application accepts a manageable subset transformed into an `occupation,skills` CSV; import records retain the release and official source URL. The official download page is <https://esco.ec.europa.eu/en/use-esco/download>; it lets users choose version, classification content, language, and file type, and its download flow may require accepting a privacy statement and requesting a download link.
 
-No ESCO records are bundled in this project. The demo candidates and jobs in `README.md` are manually authored and are not represented as public dataset records. To import genuine records, download a chosen version/language and the corresponding occupation-skill relations from ESCO's official Download area, map preferred labels and linked skills to the documented CSV format, and preserve the release, language, retrieval/source details, and attribution/license notice supplied with that download.
+No ESCO records are bundled in this project. The demo candidates and jobs in `README.md` are manually authored and are not represented as public dataset records. To import genuine records, download a chosen version/language and the corresponding occupation-skill relations from ESCO, map preferred labels and linked skills to the documented CSV format, and preserve the release, language, retrieval/source details, and attribution/license notice supplied with that download.
 
 ## 6. Graph representation
 
